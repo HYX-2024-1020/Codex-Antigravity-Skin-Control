@@ -1,10 +1,12 @@
 import { createServer } from "node:http";
-import { readFile, writeFile, stat, mkdir, readdir, access, chmod, realpath } from "node:fs/promises";
-import { constants as FS_CONSTANTS, createReadStream, existsSync, watch } from "node:fs";
-import { join, dirname, extname, resolve as resolvePath, relative, isAbsolute, sep } from "node:path";
+import { readFile, writeFile, stat, mkdir, readdir, access, chmod, realpath, rm, rename } from "node:fs/promises";
+import { constants as FS_CONSTANTS, createReadStream, createWriteStream, existsSync, watch } from "node:fs";
+import { join, dirname, basename, extname, resolve as resolvePath, relative, isAbsolute, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { pipeline } from "node:stream/promises";
+import { Transform } from "node:stream";
 import os from "node:os";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -15,6 +17,9 @@ const CONFIG_FILE = join(CONFIG_DIR, "theme-config.json");
 const CSS_FILE = join(CONFIG_DIR, "custom.css");
 const DEFAULT_CSS_FILE = join(__dirname, "wallpaper-only.css");
 const SIDECAR_INFO_FILE = join(CONFIG_DIR, "sidecar-info.json");
+const isMac = process.platform === "darwin";
+const IMPORT_ROOT = join(CONFIG_DIR, "imported-wallpapers");
+const IMPORT_LIMIT = 256 * 1024 * 1024;
 
 const DEFAULT_CONFIG = {
   injection: {
@@ -159,7 +164,8 @@ async function getOrCreateConfig() {
     }
     if (existsSync(CONFIG_FILE)) {
       const text = await readFile(CONFIG_FILE, "utf8");
-      return JSON.parse(text);
+      const stored = JSON.parse(text);
+      return isMac ? deepMerge(structuredClone(DEFAULT_CONFIG), stored) : stored;
     }
   } catch (e) {
     console.error("[Sidecar] Error reading config, fallback to default:", e);
@@ -215,6 +221,7 @@ async function getDiscoveryPorts(defaultPort) {
   const candidateFiles = [
     process.env.AGY_BROWSER_ACTIVE_PORT_FILE,
     process.platform === "win32" && process.env.APPDATA ? join(process.env.APPDATA, "Antigravity", "DevToolsActivePort") : null,
+    isMac ? join(os.homedir(), "Library/Application Support/Antigravity/DevToolsActivePort") : null,
     join(os.homedir(), ".config/Antigravity/DevToolsActivePort"),
     join(os.homedir(), ".config/Antigravity-Preview/DevToolsActivePort")
   ].filter(Boolean);
@@ -225,11 +232,12 @@ async function getDiscoveryPorts(defaultPort) {
         const content = await readFile(file, "utf8");
         const lines = content.trim().split("\n");
         const p = parseInt(lines[0].trim(), 10);
-        if (p > 0 && !ports.includes(p)) ports.push(p);
+        if (p > 0 && p <= 65535 && !ports.includes(p)) ports.push(p);
       }
     } catch (e) {}
   }
 
+  if (!ports.includes(defaultPort)) ports.push(defaultPort);
   return ports;
 }
 
@@ -263,10 +271,11 @@ class CdpEngine {
             if (res.ok) {
               const targets = await res.json();
               mainTarget = targets.find(t => t.type === "page" && /^https?:\/\/(127\.0\.0\.1|localhost):\d+\//.test(t.url));
-              if (mainTarget && mainTarget.webSocketDebuggerUrl) {
+              if (mainTarget?.webSocketDebuggerUrl?.startsWith(`ws://127.0.0.1:${p}/devtools/page/`)) {
                 activePort = p;
                 break;
               }
+              mainTarget = null;
             }
           } catch (e) {}
         }
@@ -334,11 +343,19 @@ class CdpEngine {
         if (!ok) return reject(new Error(`无法连接到 Antigravity 宿主调试端口 (${this.port})，请确保启动时附带 --remote-debugging-port=${this.port}`));
       }
       const id = this.seq++;
-      this.pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error("宿主响应超时"));
+      }, 4000);
+      this.pending.set(id, {
+        resolve: (value) => { clearTimeout(timer); resolve(value); },
+        reject: (error) => { clearTimeout(timer); reject(error); }
+      });
       try {
         this.ws.send(JSON.stringify({ id, method, params }));
       } catch (err) {
         this.pending.delete(id);
+        clearTimeout(timer);
         reject(err);
       }
     });
@@ -682,7 +699,13 @@ function hostDomApply(config, sidecarPort) {
   if (!config) return;
   const docStyle = document.documentElement.style;
 
-  if (config.floating?.enabled) {
+  const floating = config.floating?.enabled === true;
+  document.body?.classList.toggle("ag-floating-disabled", !floating);
+  if (!floating) {
+    document.documentElement.removeAttribute("data-ag-material");
+    document.getElementById("ag-liquid-glass-svg")?.remove();
+  }
+  if (floating) {
     const f = config.floating;
     const material = f.material || "liquid";
     document.documentElement.setAttribute("data-ag-material", material);
@@ -741,11 +764,6 @@ function hostDomApply(config, sidecarPort) {
     const turb = document.getElementById("ag-filter-turb");
     if (turb) turb.setAttribute("baseFrequency", `${(lWave * 0.0075).toFixed(4)}`);
 
-    if (f.enabled === false) {
-      document.body?.classList.add("ag-floating-disabled");
-    } else {
-      document.body?.classList.remove("ag-floating-disabled");
-    }
   }
 
   if (config.appearance) {
@@ -780,6 +798,7 @@ function hostDomApply(config, sidecarPort) {
     // 供 CSS 判断是否该让出官方自带底色（2.29.0 起 .agy-sheet 自带白底 + 径向渐变）
     const wpOn = !!(wp.enabled && wp.type && wp.type !== "none" && wp.url);
     document.documentElement.setAttribute("data-ag-wallpaper", wpOn ? "on" : "off");
+    if (navigator.platform.startsWith("Mac")) document.documentElement.setAttribute("data-ag-platform", "mac");
     void hostDomUpdateTitleBar(wpOn);
 
     if (wp.blur !== undefined) docStyle.setProperty("--ag-wallpaper-blur", `${wp.blur}px`);
@@ -810,6 +829,7 @@ function hostDomApply(config, sidecarPort) {
     const img = document.getElementById("ag-wallpaper-img");
     const video = document.getElementById("ag-wallpaper-video");
     const overlay = document.getElementById("ag-wallpaper-overlay");
+    const opacity = Number.isFinite(wp.opacity) ? String(Math.min(1, Math.max(0, wp.opacity))) : "";
 
     if (img) {
       img.style.position = "absolute";
@@ -819,7 +839,8 @@ function hostDomApply(config, sidecarPort) {
       img.style.height = "100%";
       img.style.objectFit = wp.fit || "cover";
       img.style.filter = mediaFilter;
-      img.style.transform = "scale(1.05)";
+      img.style.opacity = opacity;
+      img.style.objectPosition = "center";
     }
 
     if (video) {
@@ -830,7 +851,8 @@ function hostDomApply(config, sidecarPort) {
       video.style.height = "100%";
       video.style.objectFit = wp.fit || "cover";
       video.style.filter = mediaFilter;
-      video.style.transform = "scale(1.05)";
+      video.style.opacity = opacity;
+      video.style.objectPosition = "center";
     }
 
     if (overlay) {
@@ -856,7 +878,8 @@ function hostDomApply(config, sidecarPort) {
       const options = { signal: lifecycle.signal };
       const sync = () => {
         if (!video.isConnected || video.dataset.active !== "true") return;
-        if (document.hidden && video.dataset.pauseOnHidden === "true") {
+        if (video.dataset.paused === "true" ||
+            (document.hidden && video.dataset.pauseOnHidden === "true")) {
           if (!video.paused) video.pause();
         } else if (video.paused && !video.error) {
           video.play().catch(() => {});
@@ -869,6 +892,8 @@ function hostDomApply(config, sidecarPort) {
     if (video) {
       video.dataset.active = String(wpOn && wp.type === "video" && !!resolvedUrl);
       video.dataset.pauseOnHidden = String(wp.pauseOnHidden !== false);
+      video.dataset.paused = String(wp.paused === true);
+      video.autoplay = wp.paused !== true;
     }
 
     if (!wp.enabled || wp.type === "none" || !resolvedUrl) {
@@ -943,6 +968,7 @@ function hostDomEject() {
 
   document.documentElement.removeAttribute("data-ag-material");
   document.documentElement.removeAttribute("data-ag-wallpaper");
+  document.documentElement.removeAttribute("data-ag-platform");
   void hostDomUpdateTitleBar(false);
   document.body?.classList.remove("ag-floating-disabled");
 
@@ -961,14 +987,17 @@ function hostDomEject() {
 function hostDomGetState() {
   const el = document.getElementById("ag-user-theme");
   const wp = document.getElementById("ag-wallpaper-container");
+  const image = document.getElementById("ag-wallpaper-img");
+  const video = document.getElementById("ag-wallpaper-video");
   const mat = document.documentElement.getAttribute("data-ag-material");
   const docStyle = document.documentElement.style;
   return {
     isInjected: !!el,
     hasWallpaper: !!wp,
+    wallpaperReady: (image?.style.display === "block" && image.naturalWidth > 0)
+      || (video?.style.display === "block" && video.videoWidth > 0 && !video.error),
     visibility: document.visibilityState,
     video: (() => {
-      const video = document.getElementById("ag-wallpaper-video");
       return video && video.style.display !== "none" ? { ready: video.readyState, time: video.currentTime, frames: video.getVideoPlaybackQuality().totalVideoFrames, paused: video.paused, width: video.videoWidth, error: video.error?.code ?? null } : null;
     })(),
     material: mat || "none",
@@ -994,6 +1023,8 @@ const MIME_TYPES = {
   ".ico": "image/x-icon",
   ".mp4": "video/mp4",
   ".webm": "video/webm",
+  ".mov": "video/quicktime",
+  ".m4v": "video/mp4",
   ".ogg": "video/ogg"
 };
 
@@ -1317,8 +1348,57 @@ async function listDirectory(rawDir) {
   };
 }
 
-const WORKSHOP_ROOT = process.env.WALLPAPER_ENGINE_WORKSHOP || join(process.env["ProgramFiles(x86)"] || "C:/Program Files (x86)", "Steam/steamapps/workshop/content/431960");
+const STEAM_ROOT = isMac ? join(os.homedir(), "Library/Application Support/Steam")
+  : join(process.env["ProgramFiles(x86)"] || "C:/Program Files (x86)", "Steam");
+const WORKSHOP_ROOT = process.env.WALLPAPER_ENGINE_WORKSHOP || join(STEAM_ROOT, "steamapps/workshop/content/431960");
 const WORKSHOP_MEDIA = new Set([".mp4", ".webm", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"]);
+const IMPORT_MEDIA = new Set([...WORKSHOP_MEDIA, ".mov", ".m4v", ".bmp"]);
+
+async function allowedMediaPath(raw) {
+  if (isMac && raw) {
+    const candidate = normalizeLocalPath(raw);
+    const parts = relative(IMPORT_ROOT, candidate).split(sep);
+    if (parts.length === 2 && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(parts[0])
+      && IMPORT_MEDIA.has(extname(parts[1]).toLowerCase())) {
+      try {
+        const root = await realpath(IMPORT_ROOT);
+        const canonical = await realpath(candidate);
+        if (canonical === join(root, ...parts)) return canonical;
+      } catch {}
+    }
+  }
+  return workshopMediaPath(raw);
+}
+
+async function importWallpaper(req, res, url) {
+  const name = basename(url.searchParams.get("name") || "");
+  const ext = extname(name).toLowerCase();
+  const size = Number(req.headers["content-length"]);
+  if (!IMPORT_MEDIA.has(ext) || /[?#\\\x00-\x1f]/.test(name) || Buffer.byteLength(name) > 240 || !(size > 0 && size <= IMPORT_LIMIT)) {
+    return res.writeHead(400).end(JSON.stringify({ error: "请选择受支持的图片或视频，单个文件最大 256 MB。" }));
+  }
+  const folder = join(IMPORT_ROOT, randomUUID());
+  const destination = join(folder, name);
+  const temporary = join(folder, ".upload");
+  try {
+    await mkdir(folder, { recursive: true, mode: 0o700 });
+    let received = 0;
+    const limit = new Transform({
+      transform(chunk, _encoding, done) {
+        received += chunk.length;
+        if (received > size) return done(new Error("文件大小超出限制"));
+        done(null, chunk);
+      }
+    });
+    await pipeline(req, limit, createWriteStream(temporary, { flags: "wx", mode: 0o600 }));
+    if (received !== size) throw new Error("文件上传不完整");
+    await rename(temporary, destination);
+    res.writeHead(201).end(JSON.stringify({ path: destination }));
+  } catch {
+    await rm(folder, { recursive: true, force: true }).catch(() => {});
+    if (!res.destroyed) res.writeHead(500).end(JSON.stringify({ error: "保存壁纸失败" }));
+  }
+}
 
 async function workshopMediaPath(raw) {
   const file = normalizeLocalPath(raw);
@@ -1357,6 +1437,10 @@ async function workshopWallpapers() {
 
 const server = createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
+  if (isMac && ![`127.0.0.1:${PORT}`, `localhost:${PORT}`].includes(req.headers.host)) {
+    res.writeHead(403).end();
+    return;
+  }
 
   if (req.method === "OPTIONS") {
     res.writeHead(204);
@@ -1366,10 +1450,21 @@ const server = createServer(async (req, res) => {
 
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
 
+  if (isMac && url.pathname === "/api/import" && req.method === "POST") {
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    const origin = req.headers.origin;
+    if ((origin !== url.origin && origin !== "plugin://theme-control-center") || req.headers["x-skin-import"] !== "1") {
+      res.writeHead(403).end(JSON.stringify({ error: "请从本机皮肤控制台选择文件" }));
+      return;
+    }
+    await importWallpaper(req, res, url);
+    return;
+  }
+
   if (req.method === "POST" && req.headers.origin) {
     const origin = req.headers.origin;
     const ownPanel = /^plugin:\/\/theme-control-center(?:[./:-]|$)/.test(origin);
-    if (!ownPanel && origin !== url.origin && origin !== "null") {
+    if (!ownPanel && origin !== url.origin && (isMac || origin !== "null")) {
       res.writeHead(403).end();
       return;
     }
@@ -1622,7 +1717,7 @@ const server = createServer(async (req, res) => {
 
   // API: 媒体文件预检（不读内容，只回答"能不能加载"以及为什么）
   if (url.pathname === "/api/media-info" && req.method === "GET") {
-    const authorizedPath = await workshopMediaPath(url.searchParams.get("file"));
+    const authorizedPath = await allowedMediaPath(url.searchParams.get("file"));
     const info = await checkMediaFile(authorizedPath);
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     res.end(JSON.stringify(info));
@@ -1703,7 +1798,7 @@ const server = createServer(async (req, res) => {
 
   // API: Stream local video / image media file
   if (url.pathname === "/api/media" && req.method === "GET") {
-    const filePath = await workshopMediaPath(url.searchParams.get("file"));
+    const filePath = await allowedMediaPath(url.searchParams.get("file"));
     if (!filePath) { res.writeHead(404).end(); return; }
     const info = await checkMediaFile(filePath);
 
@@ -1773,7 +1868,8 @@ const server = createServer(async (req, res) => {
   try {
     const ext = extname(filePath).toLowerCase();
     const mime = MIME_TYPES[ext] || "text/html; charset=utf-8";
-    const content = await readFile(filePath);
+    const html = await readFile(filePath);
+    const content = isMac ? html.toString("utf8").replace(/<html\b/, '<html data-skin-platform="mac"') : html;
     res.writeHead(200, { "Content-Type": mime });
     res.end(content);
   } catch (err) {
@@ -1803,8 +1899,39 @@ if (existsSync(CSS_FILE)) {
   } catch (e) {}
 }
 
+let macConfigKey;
+let macSyncing = false;
+
+// macOS 控制台直接保存本地设置，宿主重启和控制台关闭都不影响同步。
+async function syncMacSettings() {
+  if (macSyncing) return;
+  macSyncing = true;
+  try {
+    const config = await getOrCreateConfig();
+    const enabled = config.injection?.enabled === true;
+    const key = JSON.stringify(config);
+    if (!enabled && macConfigKey === key) return;
+    if (!(await cdp.connect())) return;
+    const state = await cdp.evaluate(hostDomGetState);
+    if (!enabled) {
+      if (state?.isInjected) await cdp.evaluate(hostDomEject);
+    } else if (!state?.isInjected) {
+      const css = await getEffectiveCSS();
+      await cdp.evaluate(hostDomInject, css, config, PORT);
+    } else if (macConfigKey !== key) {
+      await cdp.evaluate(hostDomApply, config, PORT);
+    }
+    macConfigKey = key;
+  } catch {
+    // The host may still be starting or reloading. Retry with the latest settings.
+  } finally {
+    macSyncing = false;
+  }
+}
+
 // 定时自愈与自动重新连接（针对页面刷新 Ctrl+R 或新建窗口场景）
 setInterval(async () => {
+  if (isMac) return syncMacSettings();
   try {
     const cfg = await getOrCreateConfig();
     if (cfg?.injection?.enabled) {
@@ -1819,11 +1946,15 @@ setInterval(async () => {
       }
     }
   } catch (e) {}
-}, 3000);
+}, isMac ? 1000 : 3000);
 
 server.listen(PORT, "127.0.0.1", async () => {
   console.log(`[Theme Control Center] Sidecar running on http://127.0.0.1:${PORT}`);
   await recordSidecarInfo();
+  if (isMac) {
+    await syncMacSettings();
+    return;
+  }
   const cfg = await getOrCreateConfig();
 
   // On sidecar boot: if injection was previously enabled, automatically reconnect & restore theme

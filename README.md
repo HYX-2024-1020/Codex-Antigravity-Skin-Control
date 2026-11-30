@@ -1,10 +1,29 @@
 # Codex 与 Antigravity 皮肤控制台
 
-两款独立的 Windows x64 桌面工具。可以只安装其中一款，直接使用自己电脑上的壁纸。
+两款独立的桌面工具，提供 Windows x64 与 macOS 版。可以只安装其中一款。
 
-## 下载与安装
+## macOS
 
-从 [下载页](https://github.com/HYX-2024-1020/Codex-Antigravity-Skin-Control/releases/latest) 下载对应 ZIP，**完整解压后双击 Install.cmd**。安装器会在桌面创建快捷方式。如果已有同名插件、程序或快捷方式，请先备份并移开旧版本。下载页附有 SHA256SUMS.txt。
+从 [macOS 下载页](https://github.com/HYX-2024-1020/Codex-Antigravity-Skin-Control/releases/tag/v1.4.0) 下载对应 ZIP 和 `SHA256SUMS-macos.txt`。
+
+macOS 版需要 macOS 13 或更新版本、Node.js 22 或更新版本和对应的桌面客户端。两个安装包均含 Apple 芯片与 Intel 原生程序，宿主客户端的系统要求另计。解压后将皮肤控制台拖到「应用程序」，打开一次完成后台服务的设置。
+
+| 安装包 | 第一次打开 |
+| --- | --- |
+| `CodexSkin-mac-universal.zip` | 在控制台选择内置或本地壁纸，再点「应用壁纸」。如果 Codex 已在运行，先在 Codex 中按 ⌘Q，再从原来的图标打开。本地壁纸会复制到应用支持目录。 |
+| `AntigravitySkin-mac-universal.zip` | 首次从控制台应用菜单选择「安装后台服务」，然后选取本地图片或视频并点击「应用壁纸」。如果 Antigravity 已在运行，先按 ⌘Q 退出，再从原来的图标打开。升级早期版本时也可在同一菜单刷新后台服务。 |
+
+- 日常从原来的应用图标打开 Codex 或 Antigravity，后台服务会恢复上次启用的皮肤和设置。控制台平时可以用 ⌘Q 完全退出，红色关闭按钮和 ⌘W 则只收起窗口。
+- 两套 macOS 控制台均可通过「导入预设」打开迁移包对应的 preset.json。保留 JSON 和相对路径中的壁纸文件，导入时控制台会把壁纸复制到本机并应用预设。两个控制台独立保存壁纸铺放、亮度、对比度、饱和度、暗色遮罩、壁纸模糊与局部玻璃设置。视频支持暂停和继续播放。点击「恢复原样」可撤下壁纸并关闭自动恢复。
+- 仓库提供 [Codex 预设](macos/presets/codex/preset.json)和 [Antigravity 预设](macos/presets/antigravity/preset.json)。下载对应 JSON，把你自己的视频命名为 `wallpaper.mp4` 并放在 JSON 旁边，再点「导入预设」。
+- Codex 支持用户消息气泡毛玻璃、面板强度与独立的毛玻璃补边。Antigravity 支持左右栏圆角、侧栏玻璃、边框权重和配色。Antigravity 导入的壁纸保存在 `~/.gemini/config/wallpaper-engine-control/imported-wallpapers`。素材库分组、Wallpaper Engine 场景录制与 Codex 启动过渡可在 Windows 版使用。
+- 已启用皮肤时，后台服务会在宿主普通冷启动时通过本机调试接口重新启动一次宿主，窗口可能短暂闪一下。卸载前，在控制台恢复原样或关闭增强控制，然后在 `~/Library/LaunchAgents/` 停用并移除对应的 `com.hyxs.skin-control.codex-startup.plist` 或 `com.hyxs.skin-control.antigravity-startup.plist`。Codex 还使用 `com.hyxs.skin-control.codex-wallpaper.plist`。Antigravity 的后台插件位于 `~/.gemini/config/plugins/theme-control-center`。
+
+在 Mac 上装好 Xcode 命令行工具后，从仓库根目录运行 `./macos/build.sh`。ZIP 和 SHA-256 校验文件在 `dist/macos/`。默认构建使用本地临时签名，适合本机运行。面向其他用户分发时可通过 `MACOS_CODESIGN_IDENTITY` 指定 Developer ID，并对分发包执行 Apple 公证。
+
+## Windows 下载与安装
+
+从 [下载页](https://github.com/HYX-2024-1020/Codex-Antigravity-Skin-Control/releases/tag/v1.0.0) 下载对应 ZIP，**完整解压后双击 Install.cmd**。安装器会在桌面创建快捷方式。如果已有同名插件、程序或快捷方式，请先备份并移开旧版本。下载页附有 SHA256SUMS.txt。
 
 | 下载 | 需要的环境 | 第一次打开 |
 | --- | --- | --- |

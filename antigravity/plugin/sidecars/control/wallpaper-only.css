@@ -123,16 +123,37 @@ html[data-ag-wallpaper="on"] .agy-shell div:has(> button[data-testid="toggle-aux
 }
 
 /* Compact conversation composer. Keep the editor content-driven for multiline drafts. */
-[data-testid="agent-input-box"] .surface-composer-card {
+html[data-ag-wallpaper="on"] [data-testid="agent-input-box"] .surface-composer-card {
   padding-block: 1px;
 }
-[data-testid="agent-input-box"] .surface-composer-card [contenteditable="true"][role="combobox"] {
+html[data-ag-wallpaper="on"] [data-testid="agent-input-box"] .surface-composer-card [contenteditable="true"][role="combobox"] {
   padding-block: 3px;
   line-height: 22px;
 }
-[data-testid="agent-input-box"] .agy-composer-footer {
+html[data-ag-wallpaper="on"] [data-testid="agent-input-box"] .agy-composer-footer {
   padding-block: 0;
 }
-[data-testid="agent-input-box"] .agy-composer-footer button {
+html[data-ag-wallpaper="on"] [data-testid="agent-input-box"] .agy-composer-footer button {
   height: 26px;
+}
+
+
+/* macOS puts the title controls in each pane instead of the Windows menu bar. */
+html[data-ag-wallpaper="on"][data-ag-platform="mac"] .shrink-0:has(> div > [data-testid="pane-titlebar-toolbar"]) {
+  background: var(--ag-dsh-glass) !important;
+  backdrop-filter: blur(var(--ag-dsh-frost));
+  box-shadow: inset 0 -1px var(--ag-dsh-border-color);
+}
+html[data-ag-wallpaper="on"][data-ag-platform="mac"] [data-testid="pane-titlebar-toolbar"],
+html[data-ag-wallpaper="on"][data-ag-platform="mac"] [data-testid="pane-titlebar-toolbar"] div:has(> button[data-testid="titlebar-more-actions"]),
+html[data-ag-wallpaper="on"][data-ag-platform="mac"] [data-testid="pane-titlebar-toolbar"] button:not(:hover):not(:focus-visible):not([aria-expanded="true"]) {
+  background: transparent !important;
+}
+html[data-ag-wallpaper="on"][data-ag-platform="mac"] [data-tiling-pane]:has([data-testid="agent-input-box"]):not([data-has-browser-hole="true"]),
+html[data-ag-wallpaper="on"][data-ag-platform="mac"] .browser-hole-opaque:has([data-testid="agent-input-box"], [data-testid="conversation-view"]) {
+  background: transparent !important;
+}
+html[data-ag-wallpaper="on"][data-ag-platform="mac"] [data-testid="agent-input-box"] .surface-composer-card,
+html[data-ag-wallpaper="on"][data-ag-platform="mac"] [data-testid="agent-input-box"] .agy-composer-footer {
+  border-top-color: transparent !important;
 }

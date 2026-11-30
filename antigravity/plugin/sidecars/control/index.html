@@ -2209,6 +2209,41 @@ refreshStudioPreview();
 desk.addEventListener("change",()=>queueMicrotask(refreshStudioPreview));
 
 }
+    if (document.documentElement.dataset.skinPlatform === "mac") {
+      const picker = document.createElement("input");
+      picker.type = "file";
+      picker.accept = ".jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.mp4,.webm,.mov,.m4v";
+      picker.hidden = true;
+      btnChooseFile.after(picker);
+      btnChooseFile.hidden = false;
+      btnChooseFile.onclick = () => picker.click();
+      picker.onchange = async () => {
+        const file = picker.files[0];
+        if (!file) return;
+        picker.value = "";
+        btnChooseFile.disabled = true;
+        btnChooseFile.textContent = "正在导入…";
+        showWpError("");
+        try {
+          if (!file.size || file.size > 256 * 1024 * 1024) throw new Error("文件大小必须在 1 字节到 256 MB 之间");
+          const response = await fetch("/api/import?name=" + encodeURIComponent(file.name), {
+            method: "POST",
+            headers: { "X-Skin-Import": "1" },
+            body: file
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "导入失败");
+          applyWallpaperPath(data.path);
+          window.refreshStudioPreview?.();
+        } catch (error) {
+          showWpError(error.message);
+        } finally {
+          btnChooseFile.disabled = false;
+          btnChooseFile.textContent = "选择本地文件";
+        }
+      };
+    }
+
     init();
 
     // 状态自愈监听与焦点同步
