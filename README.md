@@ -4,7 +4,7 @@
 
 ## 下载与安装
 
-从 [下载页](https://github.com/HYX-2024-1020/desktop-skin-controls/releases/latest) 下载对应 ZIP，**完整解压后双击 Install.cmd**。安装器会在桌面创建快捷方式。如果已有同名插件、程序或快捷方式，请先备份并移开旧版本。下载页附有 SHA256SUMS.txt。
+从 [下载页](https://github.com/HYX-2024-1020/Codex-Antigravity-Skin-Control/releases/latest) 下载对应 ZIP，**完整解压后双击 Install.cmd**。安装器会在桌面创建快捷方式。如果已有同名插件、程序或快捷方式，请先备份并移开旧版本。下载页附有 SHA256SUMS.txt。
 
 | 下载 | 需要的环境 | 第一次打开 |
 | --- | --- | --- |
