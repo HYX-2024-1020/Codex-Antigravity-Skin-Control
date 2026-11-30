@@ -1,0 +1,2225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Theme & Wallpaper Control Center</title>
+  <style>
+    [hidden] { display: none !important; }
+    :root {
+      --bg: #161824;
+      --card-bg: rgba(255, 255, 255, 0.06);
+      --card-border: rgba(255, 255, 255, 0.12);
+      --card-hover: rgba(255, 255, 255, 0.1);
+      --text: #f3f4f6;
+      --text-muted: #94a3b8;
+      --track-bg: rgba(255, 255, 255, 0.14);
+      
+      /* Material Design 3 (MD3) Default Tokens */
+      --md-sys-color-primary: #a3ccf5;
+      --md-sys-color-on-primary: #0f3357;
+      --md-sys-color-primary-container: #1b4d7e;
+      --md-sys-color-on-primary-container: #d1e6fa;
+      --md-sys-color-outline: rgba(255, 255, 255, 0.25);
+      
+      --accent: var(--md-sys-color-primary);
+      --accent-glow: rgba(163, 204, 245, 0.25);
+      --toggle-active: var(--md-sys-color-primary);
+      
+      --radius: 12px;
+      --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #eef1f8;
+        --card-bg: rgba(255, 255, 255, 0.25);
+        --card-border: rgba(255, 255, 255, 0.5);
+        --card-hover: rgba(255, 255, 255, 0.38);
+        --text: #0f172a;
+        --text-muted: #334155;
+        --track-bg: rgba(0, 0, 0, 0.08);
+        
+        --md-sys-color-primary: #006399;
+        --md-sys-color-on-primary: #ffffff;
+        --md-sys-color-primary-container: #cde5ff;
+        --md-sys-color-on-primary-container: #001d32;
+        --md-sys-color-outline: rgba(0, 0, 0, 0.2);
+        
+        --accent: var(--md-sys-color-primary);
+        --accent-glow: rgba(0, 99, 153, 0.2);
+        --toggle-active: var(--md-sys-color-primary);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      background: var(--bg) !important;
+      border-bottom-left-radius: 16px;
+      border-bottom-right-radius: 16px;
+    }
+
+    body {
+      font-family: var(--font-family);
+      background: var(--bg) !important;
+      color: var(--text);
+      padding: 16px;
+      line-height: 1.5;
+      font-size: 13px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar {
+      width: 5px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 4px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .header-title h1 {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .header-badge {
+      font-size: 10px;
+      background: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Hook Status Card */
+    .hook-card {
+      border: 1px solid var(--card-border);
+      border-left: 4px solid var(--accent);
+      background: var(--card-bg);
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+    }
+    .hook-status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .hook-status-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .hook-status-inactive {
+      background: rgba(245, 158, 11, 0.18);
+      color: #f59e0b;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+    .hook-status-active {
+      background: rgba(16, 185, 129, 0.18);
+      color: #10b981;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .hook-status-error {
+      background: rgba(239, 68, 68, 0.18);
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+    .hook-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+    .hook-btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .btn-primary {
+      background: var(--md-sys-color-primary);
+      color: var(--md-sys-color-on-primary);
+      border: none;
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 8px var(--accent-glow);
+    }
+    .btn-primary:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+    .btn-secondary {
+      background: transparent;
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .btn-secondary:hover {
+      background: var(--card-hover);
+      color: var(--text);
+    }
+    .btn-primary:disabled, .btn-secondary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      filter: grayscale(0.5);
+      transform: none;
+      box-shadow: none;
+      pointer-events: none;
+    }
+
+    /* Switch */
+    .switch-label {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+    }
+    .switch-label input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider-toggle {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: var(--track-bg);
+      transition: .25s ease;
+      border-radius: 24px;
+    }
+    .slider-toggle:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .25s ease;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+    input:checked + .slider-toggle {
+      background-color: var(--toggle-active);
+    }
+    input:checked + .slider-toggle:before {
+      transform: translateX(18px);
+    }
+
+    /* Control Groups */
+    .control-group {
+      margin-bottom: 14px;
+    }
+    .control-group:last-child {
+      margin-bottom: 0;
+    }
+    .control-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      margin-bottom: 6px;
+      color: var(--text-muted);
+    }
+    .val-badge {
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--md-sys-color-on-primary-container);
+      background: var(--md-sys-color-primary-container);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+
+    /* Range slider custom track and thumb */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--track-bg);
+      outline: none;
+      display: block;
+      margin: 8px 0;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--track-bg);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      margin-top: -5px;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Segmented Control */
+    .segmented {
+      display: flex;
+      background: rgba(0, 0, 0, 0.2);
+      padding: 3px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      border: 1px solid var(--card-border);
+    }
+    .segmented-btn {
+      flex: 1;
+      text-align: center;
+      padding: 6px 4px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      background: transparent;
+      border: none;
+    }
+    .segmented-btn.active {
+      background: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+      font-weight: 600;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    }
+
+    /* Inputs */
+    .text-input-wrap {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .text-input {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      color: var(--text);
+      font-size: 11px;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+    .text-input:focus {
+      border-color: var(--accent);
+    }
+    .file-btn {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    .file-btn:hover {
+      background: var(--card-hover);
+      border-color: var(--accent);
+    }
+
+    /* MD3 Color Extraction Banner */
+    .md3-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 14px;
+      font-size: 11px;
+    }
+    .md3-swatches {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .md3-circle {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .disabled-group {
+      opacity: 0.35;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    /* ===== 内置文件浏览器（原生对话框兜底） ===== */
+    .browse-mask {
+      position: fixed; inset: 0; z-index: 9999;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(0, 0, 0, 0.5);
+      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    }
+    .browse-mask.open { display: flex; }
+    .browse-panel {
+      width: min(580px, 92vw); max-height: 78vh;
+      display: flex; flex-direction: column;
+      background: rgba(28, 28, 30, 0.94); color: #f3f4f6;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px; overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    }
+    .browse-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; font-weight: 600; font-size: 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .browse-close {
+      background: transparent; border: none; color: inherit;
+      font-size: 20px; line-height: 1; cursor: pointer; opacity: 0.7;
+    }
+    .browse-close:hover { opacity: 1; }
+    .browse-path {
+      padding: 8px 16px; font-size: 12px; color: #94a3b8;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .browse-list { flex: 1; overflow-y: auto; padding: 6px; min-height: 180px; }
+    .browse-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    }
+    .browse-row:hover { background: rgba(255, 255, 255, 0.09); }
+    .browse-tag {
+      flex: 0 0 auto; font-size: 10px; padding: 2px 6px; border-radius: 6px;
+      background: rgba(255, 255, 255, 0.12); color: #cbd5e1;
+    }
+    .browse-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .browse-empty { padding: 24px 12px; text-align: center; font-size: 13px; color: #94a3b8; }
+    .browse-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 16px; border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .browse-hint { font-size: 12px; color: #ef4444; flex: 1; }
+
+    /* ===== 注入前兼容性巡检清单 ===== */
+    .compat-list { margin-top: 10px; display: none; flex-direction: column; gap: 5px; }
+    .compat-list.open { display: flex; }
+    .compat-item {
+      display: flex; align-items: flex-start; gap: 8px;
+      font-size: 12px; line-height: 1.45; color: var(--text-muted);
+    }
+    .compat-dot {
+      flex: 0 0 auto; width: 7px; height: 7px; margin-top: 5px;
+      border-radius: 50%; background: #64748b;
+    }
+    .compat-item.ok .compat-dot { background: #22c55e; }
+    .compat-item.bad .compat-dot { background: #ef4444; }
+    .compat-item.warn .compat-dot { background: #f59e0b; }
+    .compat-item.bad { color: #f87171; font-weight: 600; }
+    .compat-tail {
+      margin-top: 8px; font-size: 11px; color: var(--text-muted);
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .compat-recheck {
+      background: transparent; border: 1px solid var(--card-border);
+      color: var(--text-muted); border-radius: 8px; padding: 3px 10px;
+      font-size: 11px; cursor: pointer;
+    }
+    .compat-recheck:hover { color: var(--text); border-color: var(--accent); }
+
+    /* ===== 结构诊断 ===== */
+    .audit-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    .audit-actions .btn-secondary { padding: 5px 12px; font-size: 12px; }
+    .audit-hint { font-size: 11px; color: var(--text-muted); }
+    .audit-src {
+      margin-top: 8px; font-size: 11px; color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      word-break: break-all;
+    }
+  
+    :root {
+      color-scheme: dark;
+      --bg: color-mix(in srgb, #0d1524 28.56%, transparent);
+      --text: #fafafa;
+      --text-muted: #aebbcf;
+      --card-border: rgb(255 255 255 / 0.35);
+      --md-sys-color-primary: #67DCE7 !important;
+      --md-sys-color-primary-container: color-mix(in srgb, #67DCE7 25%, #0d1524) !important;
+      --md-sys-color-on-primary-container: #e7fcff !important;
+    }
+    html { background: transparent !important; }
+    body { backdrop-filter: blur(9px); }
+  #skin-studio{--ink:#eae8ee;--line:#383442;--mint:#c6b9e5;--bg:#14111a;--text:var(--ink);--text-muted:#a9a5b3;--card-border:var(--line);--card-bg:#1e1c25;--accent:var(--mint);--track-bg:#454150;max-width:1200px;margin:auto;color:var(--ink);font:15px/1.55 Inter,"Microsoft YaHei UI",sans-serif}
+body:has(#skin-studio){background:#14111a!important;padding:clamp(18px,4vw,55px);color-scheme:dark}
+.studio-head{display:flex;align-items:center;gap:14px;padding-bottom:21px;border-bottom:1px solid var(--line);margin-bottom:30px}
+.studio-head h1{font-size:19px;letter-spacing:.04em}.studio-layout{display:grid;grid-template-columns:minmax(210px,.8fr) minmax(0,1.85fr);gap:clamp(20px,4vw,58px)}
+#skin-studio figure{border-radius:18px;background:#2b2735;overflow:hidden;margin-bottom:20px}#studio-preview{aspect-ratio:16/10;background:linear-gradient(130deg,#292239,#474351)}#studio-preview>*{width:100%;height:100%;object-fit:cover}
+#skin-studio figcaption{padding:14px 18px 17px}#skin-studio figcaption>*{display:block;overflow-wrap:anywhere}#skin-studio small{color:#bab5c6;font-size:12px}#studio-name{margin-top:3px}
+#skin-studio nav{display:grid;gap:5px}#skin-studio nav button{background:none;border:0;border-radius:9px;color:#c1beca;text-align:left;padding:12px 16px;font:inherit;cursor:pointer}#skin-studio nav button[aria-pressed=true]{background:#312a41;color:#ddd5f0;font-weight:650}#skin-studio nav button:hover{background:#2a2537}
+.studio-pages h2{font-size:clamp(25px,3vw,36px);line-height:1.2;margin:0 0 23px;letter-spacing:-.04em}
+#skin-studio .card,#skin-studio .hook-card,#appearance-controls{border:1px solid var(--line);background:#1d1a24;border-radius:16px;padding:20px}
+#skin-studio .control-group{padding:12px 0;margin:0;border-bottom:1px solid #35313f}#skin-studio .control-label-row{margin-bottom:9px;font-size:14px}
+#skin-studio .val-badge{color:#cfc5e8;background:#332e3f;font-variant-numeric:tabular-nums}#skin-studio .file-btn{border:1px solid #5e5672;border-radius:9px;color:#e0d9f1;background:#39314b;padding:9px 16px}
+#appearance-controls,#wallpaper-extra-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}#skin-studio #reset-appearance{margin-top:16px}#skin-studio input[type=range]{accent-color:#b8abd8}#skin-studio .text-input{color:#e7e5ed;background:#14111a}#skin-studio button:focus-visible{outline:2px solid #c6b9e5;outline-offset:2px}
+@media(max-width:680px){.studio-layout{display:block}#skin-studio figure{display:flex;align-items:center}#studio-preview{width:110px;flex:none}#skin-studio nav{display:flex;flex-wrap:wrap;margin-bottom:20px}#skin-studio nav button{padding:8px}#appearance-controls,#wallpaper-extra-controls{grid-template-columns:1fr}}
+
+#skin-studio .studio-head{justify-content:flex-start}
+#skin-studio .studio-head details{margin-left:auto}
+#skin-studio .studio-pages>section+section{margin-top:30px}
+#skin-studio aside{align-self:start;position:sticky;top:20px}
+#skin-studio #workshop-results:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px}
+#skin-studio #workshop-results button{display:grid;align-content:start;border-radius:10px;background:#2d2937!important;padding:8px}
+#skin-studio #workshop-results img{width:100%;height:86px;border-radius:6px}
+#skin-studio #workshop-results .browse-name{white-space:normal;font-size:13px}
+#skin-studio summary{cursor:pointer;padding:12px 0}
+#skin-studio input[type=range]{width:100%}
+@media(max-width:680px){#skin-studio aside{position:static}}
+
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-title">
+      <h1>壁纸控制中心</h1>
+    </div>
+    <button class="btn-secondary" id="btn-reset">重置默认</button>
+  </div>
+
+  <div class="card" id="card-wallpaper">
+    <div class="card-header">
+      <div class="card-title">底部背景壁纸</div>
+      <label class="switch-label">
+        <input type="checkbox" id="switch-wallpaper" checked>
+        <span class="slider-toggle"></span>
+      </label>
+    </div>
+
+    <div id="wallpaper-controls-body">
+      <!-- 类型选择 -->
+      <div class="segmented">
+        <button class="segmented-btn" id="btn-type-video" data-type="video">动态视频</button>
+        <button class="segmented-btn" id="btn-type-image" data-type="image">静态图片</button>
+        <button class="segmented-btn" id="btn-type-none" data-type="none">关闭壁纸</button>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label-row"><span>Wallpaper Engine 创意工坊</span></div>
+        <button class="file-btn" type="button" id="workshop-open">选择壁纸</button>
+        <div id="workshop-results" hidden aria-live="polite" style="max-height: 340px; overflow-y: auto; margin-top: 8px;"></div>
+      </div>
+
+      <!-- 自定义链接 / 本地文件路径 -->
+      <div class="control-group">
+        <div class="control-label-row">
+          <span>壁纸路径或网络地址 (Path / URL)</span>
+        </div>
+        <div class="text-input-wrap">
+          <input type="text" class="text-input" id="input-wallpaper-url" placeholder="输入绝对路径 (如 /home/...) 或在线 URL" />
+          <button class="file-btn" id="btn-choose-file" hidden>选择本地文件</button>
+        </div>
+        <div id="wallpaper-error-msg" style="display:none; margin-top:6px; font-size:12px; color:#ef4444; line-height:1.4;"></div>
+      </div>
+
+      <!-- 壁纸渲染滤镜调节 -->
+      <div class="control-group">
+        <div class="control-label-row">
+          <span>壁纸模糊 (Wallpaper Blur)</span>
+          <span class="val-badge" id="val-wp-blur">0px</span>
+        </div>
+        <input type="range" id="slider-wp-blur" min="0" max="60" value="0">
+      </div>
+
+      <div class="control-group">
+        <div class="control-label-row">
+          <span>壁纸明亮度 (Brightness)</span>
+          <span class="val-badge" id="val-wp-brightness">100%</span>
+        </div>
+        <input type="range" id="slider-wp-brightness" min="20" max="180" value="100">
+      </div>
+
+      <div class="control-group">
+        <div class="control-label-row">
+          <span>暗色遮罩度 (Dim Overlay)</span>
+          <span class="val-badge" id="val-wp-dim">10%</span>
+        </div>
+        <input type="range" id="slider-wp-dim" min="0" max="95" value="10">
+      </div>
+      <details class="control-group" open>
+        <summary>外观 · DSH 参数</summary>
+        <div id="appearance-controls"></div>
+        <div id="wallpaper-extra-controls"></div>
+        <button type="button" class="compat-recheck" id="reset-appearance">恢复 DSH 外观</button>
+      </details>
+    </div>
+  </div>
+
+  <!-- 动态检测钩子状态面板 -->
+  <div class="hook-card" id="hook-card">
+    <div class="hook-status-row">
+      <span style="font-weight: 600;">增强控制注入状态</span>
+      <span class="hook-status-badge hook-status-inactive" id="hook-badge">未注入 (官方原生模式)</span>
+    </div>
+    <div class="hook-desc" id="hook-desc">
+      当前处于安全模式。未加载悬浮卡片、毛玻璃透光与壁纸层。点击下方按钮通过安全检测后注入。
+    </div>
+    <div class="compat-list" id="compat-list"></div>
+    <div class="compat-tail" id="compat-tail" style="display:none;">
+      <button class="compat-recheck" id="btn-recheck">重新校验</button>
+      <span id="compat-summary"></span>
+    </div>
+    <div class="hook-btn-row">
+      <button class="btn-primary" id="btn-inject">注入以启用增强控制</button>
+      <button class="btn-secondary" id="btn-eject" style="display: none;">停用壁纸并恢复界面</button>
+    </div>
+  </div>
+
+  <!-- MD3 动态取色信息卡片 -->
+  <div class="md3-banner" id="md3-banner" hidden>
+    <div>
+      <span style="font-weight: 500;">MD3 动态色彩体系</span>
+      <span style="color: var(--text-muted); margin-left: 6px;" id="md3-status-text">已基于当前壁纸生成控件主色调</span>
+    </div>
+    <div class="md3-swatches">
+      <div class="md3-circle" id="swatch-primary" style="background: var(--md-sys-color-primary);" title="Primary"></div>
+      <div class="md3-circle" id="swatch-container" style="background: var(--md-sys-color-primary-container);" title="Container"></div>
+    </div>
+  </div>
+
+  <!-- 1. 悬浮布局设置 -->
+  <div class="card" id="card-floating" hidden>
+    <div class="card-header">
+      <div class="card-title">悬浮布局模式</div>
+      <label class="switch-label">
+        <input type="checkbox" id="switch-floating" checked>
+        <span class="slider-toggle"></span>
+      </label>
+    </div>
+
+    <div id="floating-controls-body">
+      <!-- 材质体系切换 -->
+      <div class="control-group">
+        <div class="control-label-row">
+          <span>玻璃材质体系</span>
+          <span class="val-badge" id="val-mat-badge">苹果液态玻璃</span>
+        </div>
+        <div class="segmented" style="margin-top: 6px; margin-bottom: 6px;">
+          <button type="button" class="segmented-btn" id="btn-mat-frosted" data-mat="frosted">亚克力毛玻璃</button>
+          <button type="button" class="segmented-btn active" id="btn-mat-liquid" data-mat="liquid">苹果液态玻璃</button>
+        </div>
+      </div>
+
+      <!-- 材质 1：亚克力毛玻璃专属设置 -->
+      <div id="panel-frosted" style="display: none;">
+        <div class="control-group">
+          <div class="control-label-row">
+            <span>组件透明度 (Opacity)</span>
+            <span class="val-badge" id="val-frosted-opacity">65%</span>
+          </div>
+          <input type="range" id="slider-frosted-opacity" min="0" max="100" value="65">
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span>毛玻璃模糊度 (Acrylic Blur)</span>
+            <span class="val-badge" id="val-frosted-blur">24px</span>
+          </div>
+          <input type="range" id="slider-frosted-blur" min="0" max="80" value="24">
+        </div>
+      </div>
+
+      <!-- 材质 2：苹果液态玻璃专属设置 -->
+      <div id="panel-liquid">
+        <div class="control-group">
+          <div class="control-label-row">
+            <span>玻璃通透度 (Clarity / Opacity)</span>
+            <span class="val-badge" id="val-liquid-opacity">35%</span>
+          </div>
+          <input type="range" id="slider-liquid-opacity" min="5" max="90" value="35">
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span>光线折射强度 (Refraction Distortion)</span>
+            <span class="val-badge" id="val-liquid-refract">20</span>
+          </div>
+          <input type="range" id="slider-liquid-refract" min="0" max="50" value="20">
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span>折射波纹流体度 (Fluid Wave)</span>
+            <span class="val-badge" id="val-liquid-wave">2</span>
+          </div>
+          <input type="range" id="slider-liquid-wave" min="1" max="5" value="2">
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span>边缘晶体高光 (Specular Rim)</span>
+            <span class="val-badge" id="val-liquid-specular">75%</span>
+          </div>
+          <input type="range" id="slider-liquid-specular" min="0" max="100" value="75">
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span>玻璃厚度与内微光 (Inner Glow)</span>
+            <span class="val-badge" id="val-liquid-glow">25%</span>
+          </div>
+          <input type="range" id="slider-liquid-glow" min="0" max="100" value="25">
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span>透镜基础微模糊 (Lens Base Blur)</span>
+            <span class="val-badge" id="val-liquid-blur">8px</span>
+          </div>
+          <input type="range" id="slider-liquid-blur" min="0" max="60" value="8">
+        </div>
+      </div>
+
+      <!-- 通用悬浮栅格间隙与圆角 -->
+      <div class="control-group">
+        <div class="control-label-row">
+          <span>组件与四周间距 (Gutter Spacing)</span>
+          <span class="val-badge" id="val-gutter">10px</span>
+        </div>
+        <input type="range" id="slider-gutter" min="0" max="48" value="10">
+      </div>
+
+      <div class="control-group">
+        <div class="control-label-row">
+          <span>悬浮圆角 (Border Radius)</span>
+          <span class="val-badge" id="val-radius">16px</span>
+        </div>
+        <input type="range" id="slider-radius" min="0" max="48" value="16">
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 底部壁纸设置 -->
+  <!-- 3. 引擎性能启动参数（需重启生效，独立开关） -->
+  <div class="card" id="card-launch-perf" hidden>
+    <div class="card-header">
+      <div class="card-title">引擎性能参数 <span style="font-size:11px;font-weight:500;opacity:0.7;margin-left:4px;">需重启生效</span></div>
+      <label class="switch-label">
+        <input type="checkbox" id="switch-launch-perf">
+        <span class="slider-toggle"></span>
+      </label>
+    </div>
+    <div class="hook-desc" id="launch-perf-desc">自动写入启动包装器：多核光栅化线程、扩大 V8 堆上限与调试端口防冲突。</div>
+
+    <div id="launch-perf-sub" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid rgba(128,128,128,0.16);">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <div>
+          <div style="font-size:13px; font-weight:500;">Vulkan 渲染后端（实验性）</div>
+          <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">从 ANGLE OpenGL 切为 Vulkan，可测试改善 Wayland 拖拽模糊闪烁；若黑屏可关闭并重启恢复。</div>
+        </div>
+        <label class="switch-label" style="flex-shrink:0;">
+          <input type="checkbox" id="switch-launch-vulkan">
+          <span class="slider-toggle"></span>
+        </label>
+      </div>
+    </div>
+
+    <div id="launch-perf-banner" style="display:none; margin-top:10px; padding:8px 10px; border-radius:10px; font-size:12px; line-height:1.45;"></div>
+  </div>
+
+  <!-- 4. 结构诊断 -->
+  <div class="card" id="card-audit">
+    <div class="card-header">
+      <div class="card-title">结构诊断</div>
+      <button class="compat-recheck" id="btn-audit">运行诊断</button>
+    </div>
+    <div class="hook-desc" id="audit-desc">检查每个样式面是否真的生效，用来排查"只改了一半"的情况。</div>
+    <div class="compat-list" id="audit-list"></div>
+    <div class="audit-actions" id="audit-actions" style="display:none;">
+      <button class="btn-secondary" id="btn-audit-copy">复制诊断 JSON</button>
+      <button class="btn-secondary" id="btn-audit-download">下载 JSON</button>
+      <span class="audit-hint" id="audit-hint"></span>
+    </div>
+  </div>
+
+  <!-- 内置文件浏览器（原生对话框不可用时的兜底） -->
+  <div class="browse-mask" id="browse-mask">
+    <div class="browse-panel">
+      <div class="browse-head">
+        <span>选择壁纸文件</span>
+        <button class="browse-close" id="browse-close" aria-label="关闭">×</button>
+      </div>
+      <div class="browse-path" id="browse-path">—</div>
+      <div class="browse-list" id="browse-list"></div>
+      <div class="browse-foot">
+        <span class="browse-hint" id="browse-hint"></span>
+        <button class="btn-secondary" id="browse-up">上级目录</button>
+      </div>
+    </div>
+  </div>
+<script>
+    // State
+    const state = {
+      injection: {
+        enabled: false,
+        lastError: null
+      },
+      floating: {
+        enabled: false,
+        material: "liquid",
+        gutter: 10,
+        radius: 16,
+        opacity: 0.65,
+        blur: 24,
+        frosted: {
+          opacity: 0.65,
+          blur: 24
+        },
+        liquid: {
+          opacity: 0.35,
+          refraction: 20,
+          wave: 2,
+          blur: 8,
+          specular: 0.75,
+          innerGlow: 0.25
+        }
+      },
+      wallpaper: {
+        enabled: false,
+        type: "video",
+        url: "",
+        blur: 0,
+        brightness: 1.0,
+        dim: 0.1,
+        fit: "cover"
+      }
+    };
+
+    const appearanceDefaults = {"border": 35, "transparency": 40, "blur": 9, "fidelity": 20, "chatFidelity": 0, "tint": "#0d1524", "accent": "#67dce7", "chatColor": "#ffffff", "sidebarGlass": true, "leftRadius": 20, "rightRadius": 20};
+    const appearanceFields = [
+      ["border", "边框", 100, "%"],
+      ["transparency", "玻璃透明度", 100, "%"],
+      ["blur", "雾化", 40, "px"],
+      ["fidelity", "玻璃保真度", 100, "%"],
+      ["chatFidelity", "对话玻璃保真度", 100, "%"],
+      ["leftRadius", "左侧栏圆角", 40, "px"],
+      ["rightRadius", "右侧栏圆角", 40, "px"],
+      ["tint", "玻璃颜色", "color"],
+      ["accent", "强调色", "color"],
+      ["chatColor", "对话文字颜色", "color"],
+      ["sidebarGlass", "侧栏玻璃", "checkbox"]
+    ];
+    state.appearance = { ...appearanceDefaults };
+    const appearanceControls = appearanceFields.map(([key, label, limit, unit]) => {
+      const group = document.createElement("label");
+      group.className = "control-group";
+      group.style.display = "block";
+      const heading = document.createElement("span");
+      heading.className = "control-label-row";
+      heading.textContent = label;
+      const badge = document.createElement("span");
+      badge.className = "val-badge";
+      const input = document.createElement("input");
+      input.type = typeof limit === "number" ? "range" : limit;
+      if (unit) {
+        input.min = 0;
+        input.max = limit;
+        heading.append(badge);
+      }
+      const sync = () => {
+        if (limit === "checkbox") input.checked = state.appearance[key];
+        else input.value = state.appearance[key];
+        if (unit) badge.textContent = input.value + unit;
+      };
+      input.addEventListener("input", () => {
+        state.appearance[key] = unit ? input.valueAsNumber : limit === "checkbox" ? input.checked : input.value;
+        sync();
+        emitChange();
+      });
+      group.append(heading, input);
+      document.getElementById("appearance-controls").append(group);
+      return sync;
+    });
+    const wallpaperDefaults = {
+      contrast: 1.10, saturation: 1.50, fit: "cover", playbackRate: 1, pauseOnHidden: true
+    };
+    Object.assign(state.wallpaper, wallpaperDefaults);
+    const extraWallpaperControls = [
+      ["contrast", "壁纸对比度", 50, 200, "%"],
+      ["saturation", "壁纸饱和度", 0, 200, "%"],
+      ["playbackRate", "播放速度", 25, 200, "%"],
+      ["fit", "壁纸填充", null, null, ""],
+      ["pauseOnHidden", "窗口隐藏时暂停", null, null, ""]
+    ].map(([key, label, min, max, unit]) => {
+      const group = document.createElement("label");
+      group.className = "control-group";
+      group.style.display = "block";
+      const heading = document.createElement("span");
+      heading.className = "control-label-row";
+      heading.textContent = label;
+      const select = key === "fit";
+      const input = document.createElement(select ? "select" : "input");
+      const badge = document.createElement("span");
+      badge.className = "val-badge";
+      if (select) {
+        for (const [value, name] of [["cover", "铺满"], ["contain", "适应"], ["fill", "拉伸"]]) {
+          input.add(new Option(name, value));
+        }
+      } else if (unit) {
+        input.type = "range";
+        input.min = min;
+        input.max = max;
+        heading.append(badge);
+      } else {
+        input.type = "checkbox";
+      }
+      const sync = () => {
+        if (select) input.value = state.wallpaper[key];
+        else if (unit) {
+          input.value = Math.round(state.wallpaper[key] * 100);
+          badge.textContent = input.value + unit;
+        } else input.checked = state.wallpaper[key];
+      };
+      input.addEventListener("input", () => {
+        state.wallpaper[key] = select ? input.value : unit ? input.valueAsNumber / 100 : input.checked;
+        sync();
+        emitChange();
+      });
+      group.append(heading, input);
+      document.getElementById("wallpaper-extra-controls").append(group);
+      return sync;
+    });
+    document.getElementById("reset-appearance").addEventListener("click", () => {
+      Object.assign(state.appearance, appearanceDefaults);
+      Object.assign(state.wallpaper, wallpaperDefaults, { blur: 0, brightness: 0.85, dim: 0.50 });
+      syncUIFromState();
+      emitChange();
+    });
+
+    // Elements
+    const hookCard = document.getElementById("hook-card");
+    const hookBadge = document.getElementById("hook-badge");
+    const hookDesc = document.getElementById("hook-desc");
+    const btnInject = document.getElementById("btn-inject");
+    const btnEject = document.getElementById("btn-eject");
+
+    const switchFloating = document.getElementById("switch-floating");
+    const floatingControlsBody = document.getElementById("floating-controls-body");
+    const valMatBadge = document.getElementById("val-mat-badge");
+    const btnMatFrosted = document.getElementById("btn-mat-frosted");
+    const btnMatLiquid = document.getElementById("btn-mat-liquid");
+    const panelFrosted = document.getElementById("panel-frosted");
+    const panelLiquid = document.getElementById("panel-liquid");
+
+    const sliderFrostedOpacity = document.getElementById("slider-frosted-opacity");
+    const valFrostedOpacity = document.getElementById("val-frosted-opacity");
+    const sliderFrostedBlur = document.getElementById("slider-frosted-blur");
+    const valFrostedBlur = document.getElementById("val-frosted-blur");
+
+    const sliderLiquidOpacity = document.getElementById("slider-liquid-opacity");
+    const valLiquidOpacity = document.getElementById("val-liquid-opacity");
+    const sliderLiquidRefract = document.getElementById("slider-liquid-refract");
+    const valLiquidRefract = document.getElementById("val-liquid-refract");
+    const sliderLiquidWave = document.getElementById("slider-liquid-wave");
+    const valLiquidWave = document.getElementById("val-liquid-wave");
+    const sliderLiquidSpecular = document.getElementById("slider-liquid-specular");
+    const valLiquidSpecular = document.getElementById("val-liquid-specular");
+    const sliderLiquidGlow = document.getElementById("slider-liquid-glow");
+    const valLiquidGlow = document.getElementById("val-liquid-glow");
+    const sliderLiquidBlur = document.getElementById("slider-liquid-blur");
+    const valLiquidBlur = document.getElementById("val-liquid-blur");
+
+    const sliderGutter = document.getElementById("slider-gutter");
+    const valGutter = document.getElementById("val-gutter");
+    const sliderRadius = document.getElementById("slider-radius");
+    const valRadius = document.getElementById("val-radius");
+
+    const switchWallpaper = document.getElementById("switch-wallpaper");
+    const wallpaperControlsBody = document.getElementById("wallpaper-controls-body");
+    const btnTypeVideo = document.getElementById("btn-type-video");
+    const btnTypeImage = document.getElementById("btn-type-image");
+    const btnTypeNone = document.getElementById("btn-type-none");
+    const inputWallpaperUrl = document.getElementById("input-wallpaper-url");
+    const btnChooseFile = document.getElementById("btn-choose-file");
+    const sliderWpBlur = document.getElementById("slider-wp-blur");
+    const valWpBlur = document.getElementById("val-wp-blur");
+    const sliderWpBrightness = document.getElementById("slider-wp-brightness");
+    const valWpBrightness = document.getElementById("val-wp-brightness");
+    const sliderWpDim = document.getElementById("slider-wp-dim");
+    const valWpDim = document.getElementById("val-wp-dim");
+    const btnReset = document.getElementById("btn-reset");
+
+    const swatchPrimary = document.getElementById("swatch-primary");
+    const swatchContainer = document.getElementById("swatch-container");
+    const md3StatusText = document.getElementById("md3-status-text");
+
+    // ========================================================
+    // Material Design 3 (MD3) 动态取色算法系统
+    // ========================================================
+    function rgbToHsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      let h, s, l = (max + min) / 2;
+      if (max === min) {
+        h = s = 0;
+      } else {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+          case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+          case g: h = (b - r) / d + 2; break;
+          case b: h = (r - g) / d + 4; break;
+        }
+        h /= 6;
+      }
+      return [Math.round(h * 360), Math.round(s * 100), Math.round(l * 100)];
+    }
+
+    function hslToHex(h, s, l) {
+      s /= 100; l /= 100;
+      const a = s * Math.min(l, 1 - l);
+      const f = n => {
+        const k = (n + h / 30) % 12;
+        const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+        return Math.round(255 * color).toString(16).padStart(2, '0');
+      };
+      return `#${f(0)}${f(8)}${f(4)}`;
+    }
+
+    function applyMd3Theme(h, s, l) {
+      const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      
+      const primaryTone = isDark ? 80 : 40;
+      const onPrimaryTone = isDark ? 20 : 100;
+      const primaryContainerTone = isDark ? 30 : 90;
+      const onPrimaryContainerTone = isDark ? 90 : 10;
+      const outlineTone = isDark ? 60 : 50;
+
+      const primary = hslToHex(h, Math.min(s, 85), primaryTone);
+      const onPrimary = hslToHex(h, Math.min(s, 70), onPrimaryTone);
+      const primaryContainer = hslToHex(h, Math.min(s, 65), primaryContainerTone);
+      const onPrimaryContainer = hslToHex(h, Math.min(s, 85), onPrimaryContainerTone);
+      const outline = hslToHex(h, Math.min(s, 30), outlineTone);
+
+      document.documentElement.style.setProperty('--md-sys-color-primary', primary);
+      document.documentElement.style.setProperty('--md-sys-color-on-primary', onPrimary);
+      document.documentElement.style.setProperty('--md-sys-color-primary-container', primaryContainer);
+      document.documentElement.style.setProperty('--md-sys-color-on-primary-container', onPrimaryContainer);
+      document.documentElement.style.setProperty('--md-sys-color-outline', outline);
+      document.documentElement.style.setProperty('--accent', primary);
+      document.documentElement.style.setProperty('--toggle-active', primary);
+      document.documentElement.style.setProperty('--accent-glow', primary + '40');
+
+      if (swatchPrimary) swatchPrimary.style.background = primary;
+      if (swatchContainer) swatchContainer.style.background = primaryContainer;
+      if (md3StatusText) md3StatusText.innerText = `取色完成 (H:${h}° S:${s}%)`;
+    }
+
+    function showWpError(msg) {
+      const el = document.getElementById("wallpaper-error-msg");
+      if (!el) return;
+      if (msg) { el.textContent = "⚠ " + msg; el.style.display = "block"; }
+      else { el.textContent = ""; el.style.display = "none"; }
+    }
+
+    // 把用户输入的本地路径 / URL / file:// 统一成可直接加载的地址
+    function resolveMediaSrc(rawUrl) {
+      if (!rawUrl) return "";
+      const u = String(rawUrl).trim();
+      if (/^(https?:|data:|blob:)/i.test(u)) return u;
+      let clean = u;
+      if (clean.startsWith("file://")) {
+        clean = clean.slice(7);
+        try { clean = decodeURIComponent(clean); } catch (e) {}
+      }
+      return "/api/media?file=" + encodeURIComponent(clean);
+    }
+
+    // 用 fetch 取字节，而不是把路径直接丢给 <img>.src：
+    //  1) 能拿到真实 HTTP 状态和后端给出的具体原因，报错不再靠猜
+    //  2) 避开 plugin:// 源下 crossOrigin 图片请求被拦截的问题 ——
+    //     这正是"路径完全正确却仍提示加载失败"的根因
+    //  3) blob: URL 与本页同源，canvas 不会被污染，getImageData 取色正常
+    async function fetchMediaBlob(url) {
+      let res;
+      try {
+        res = await fetch(url, { cache: "no-store" });
+      } catch (e) {
+        throw new Error("无法连接侧车服务（" + e.message + "）");
+      }
+      if (!res.ok) {
+        let detail = "";
+        try {
+          const j = await res.json();
+          if (j) {
+            detail = j.error || "";
+            if (j.path && j.path !== j.error) detail += "：" + j.path;
+          }
+        } catch (e) {}
+        const hint = res.status === 404 ? "文件不存在"
+          : res.status === 403 ? "没有读取权限"
+          : res.status === 400 ? "不是有效文件"
+          : res.status === 416 ? "读取范围无效"
+          : "读取失败";
+        throw new Error(hint + " [HTTP " + res.status + "]" + (detail ? "：" + detail : ""));
+      }
+      const blob = await res.blob();
+      if (!blob || blob.size === 0) throw new Error("文件为空（0 字节）");
+      return blob;
+    }
+
+    function loadImageFromBlob(blob) {
+      return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(blob);
+        const img = new Image();          // 注意：绝对不要设置 crossOrigin
+        img.onload = () => resolve({ img, objectUrl });
+        img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error("图像解码失败，格式不受支持")); };
+        img.src = objectUrl;
+      });
+    }
+
+    function loadVideoFromBlob(blob) {
+      return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(blob);
+        const video = document.createElement("video");
+        video.muted = true;
+        video.playsInline = true;
+        video.preload = "auto";
+        video.onloadeddata = () => resolve({ video, objectUrl });
+        video.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error("视频解码失败，格式不受支持")); };
+        video.src = objectUrl;
+      });
+    }
+
+    let md3Token = 0;
+    let md3LastKey = "";
+
+    async function extractMd3ColorFromMedia(rawUrl, type) {
+      const key = (rawUrl || "") + "|" + (type || "");
+      // 状态每 4 秒轮询一次，同一张壁纸不要反复下载取色
+      if (key === md3LastKey) return;
+
+      const token = ++md3Token;
+      showWpError("");
+      if (!rawUrl || type === "none") {
+        applyMd3Theme(210, 75, 50);
+        return;
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+      function processPixels() {
+        try {
+          const imgData = ctx.getImageData(0, 0, 64, 64).data;
+          const bins = new Array(16).fill(0).map(() => ({ count: 0, r: 0, g: 0, b: 0, chroma: 0 }));
+
+          for (let i = 0; i < imgData.length; i += 16) {
+            const r = imgData[i], g = imgData[i + 1], b = imgData[i + 2], a = imgData[i + 3];
+            if (a < 128) continue;
+            const max = Math.max(r, g, b), min = Math.min(r, g, b);
+            const l = (max + min) / 2;
+            if (l < 15 || l > 240) continue;
+
+            const [h, s] = rgbToHsl(r, g, b);
+            const chroma = max - min;
+            if (chroma < 14) continue;
+
+            const binIdx = Math.floor((h % 360) / 22.5);
+            const bin = bins[binIdx];
+            bin.count++;
+            bin.r += r;
+            bin.g += g;
+            bin.b += b;
+            bin.chroma += chroma;
+          }
+
+          let bestBin = null;
+          let maxScore = -1;
+          for (const bin of bins) {
+            if (bin.count === 0) continue;
+            const avgChroma = bin.chroma / bin.count;
+            const score = bin.count * (avgChroma + 15);
+            if (score > maxScore) {
+              maxScore = score;
+              bestBin = bin;
+            }
+          }
+
+          if (bestBin) {
+            const avgR = Math.round(bestBin.r / bestBin.count);
+            const avgG = Math.round(bestBin.g / bestBin.count);
+            const avgB = Math.round(bestBin.b / bestBin.count);
+            const [h, s, l] = rgbToHsl(avgR, avgG, avgB);
+            applyMd3Theme(h, Math.max(s, 50), l);
+          } else {
+            applyMd3Theme(210, 75, 50);
+          }
+        } catch (e) {
+          applyMd3Theme(210, 75, 50);
+        }
+      }
+
+      try {
+        const src = resolveMediaSrc(rawUrl);
+        const blob = await fetchMediaBlob(src);
+        if (token !== md3Token) return;
+
+        if (type === "video") {
+          const { video, objectUrl } = await loadVideoFromBlob(blob);
+          try {
+            // 跳到中间取一帧，避免片头黑场导致取色发灰
+            video.currentTime = Math.min(1, (video.duration || 2) / 2);
+            await new Promise((res) => {
+              video.onseeked = res;
+              setTimeout(res, 1500);
+            });
+            if (token !== md3Token) return;
+            ctx.drawImage(video, 0, 0, 64, 64);
+            processPixels();
+            md3LastKey = key;
+          } finally {
+            URL.revokeObjectURL(objectUrl);
+          }
+        } else {
+          const { img, objectUrl } = await loadImageFromBlob(blob);
+          try {
+            if (token !== md3Token) return;
+            ctx.drawImage(img, 0, 0, 64, 64);
+            processPixels();
+            md3LastKey = key;
+          } finally {
+            URL.revokeObjectURL(objectUrl);
+          }
+        }
+      } catch (err) {
+        if (token !== md3Token) return;
+        md3LastKey = "";               // 失败不缓存，允许下次重试
+        applyMd3Theme(210, 75, 50);
+        showWpError("壁纸加载失败：" + err.message + "  ·  " + rawUrl);
+      }
+    }
+
+    // ========================================================
+    // UI 同步与状态渲染
+    // ========================================================
+    function syncUIFromState() { window.refreshStudioPreview?.();
+      // 1. Hook Card Status
+      if (state.injection.lastError) {
+        hookBadge.className = "hook-status-badge hook-status-error";
+        hookBadge.innerText = "注入受阻已安全回滚";
+        hookDesc.innerHTML = `<span style="color:#ef4444; font-weight:600;">注入被安全拦截：</span>${state.injection.lastError}<br><span style="color:var(--text-muted);">已安全终止注入，避免破坏官方界面。</span>`;
+        btnInject.style.display = "block";
+        btnInject.innerText = "重新尝试校验并注入";
+        btnEject.style.display = "none";
+      } else if (state.injection.enabled) {
+        hookBadge.className = "hook-status-badge hook-status-active";
+        hookBadge.innerText = "增强控制已激活 (运行中)";
+        hookDesc.innerText = "DOM 结构完整性校验通过，悬浮布局、毛玻璃与壁纸渲染已安全生效。";
+        btnInject.style.display = "none";
+        btnEject.style.display = "block";
+      } else {
+        hookBadge.className = "hook-status-badge hook-status-inactive";
+        hookBadge.innerText = "未注入 (官方原生模式)";
+        hookDesc.innerText = "当前处于安全保护模式。尚未注入任何破坏性样式或壁纸底板。点击下方按钮注入以启用增强控制。";
+        btnInject.style.display = "block";
+        btnInject.innerText = "注入以启用增强控制";
+        btnEject.style.display = "none";
+      }
+
+      // If not injected, disable control cards
+      const isInjected = state.injection.enabled;
+      document.getElementById("card-floating").classList.toggle("disabled-group", !isInjected);
+      document.getElementById("card-wallpaper").classList.toggle("disabled-group", !isInjected);
+
+      // 2. Floating & Material controls
+      switchFloating.checked = state.floating.enabled;
+      floatingControlsBody.className = state.floating.enabled ? "" : "disabled-group";
+
+      const isLiquid = (state.floating.material || "liquid") === "liquid";
+      btnMatLiquid.classList.toggle("active", isLiquid);
+      btnMatFrosted.classList.toggle("active", !isLiquid);
+      valMatBadge.innerText = isLiquid ? "苹果液态玻璃" : "亚克力毛玻璃";
+      panelLiquid.style.display = isLiquid ? "block" : "none";
+      panelFrosted.style.display = !isLiquid ? "block" : "none";
+
+      // Frosted controls
+      const frosted = state.floating.frosted || {
+        opacity: state.floating.opacity !== undefined ? state.floating.opacity : 0.65,
+        blur: state.floating.blur !== undefined ? state.floating.blur : 24
+      };
+      sliderFrostedOpacity.value = Math.round((frosted.opacity !== undefined ? frosted.opacity : 0.65) * 100);
+      valFrostedOpacity.innerText = sliderFrostedOpacity.value + "%";
+      sliderFrostedBlur.value = frosted.blur !== undefined ? frosted.blur : 24;
+      valFrostedBlur.innerText = sliderFrostedBlur.value + "px";
+
+      // Liquid controls
+      const liquid = state.floating.liquid || {
+        opacity: 0.35,
+        refraction: 20,
+        wave: 2,
+        blur: 8,
+        specular: 0.75,
+        innerGlow: 0.25
+      };
+      sliderLiquidOpacity.value = Math.round((liquid.opacity !== undefined ? liquid.opacity : 0.35) * 100);
+      valLiquidOpacity.innerText = sliderLiquidOpacity.value + "%";
+      sliderLiquidRefract.value = liquid.refraction !== undefined ? liquid.refraction : 20;
+      valLiquidRefract.innerText = sliderLiquidRefract.value;
+      sliderLiquidWave.value = liquid.wave !== undefined ? liquid.wave : 2;
+      valLiquidWave.innerText = sliderLiquidWave.value;
+      sliderLiquidSpecular.value = Math.round((liquid.specular !== undefined ? liquid.specular : 0.75) * 100);
+      valLiquidSpecular.innerText = sliderLiquidSpecular.value + "%";
+      sliderLiquidGlow.value = Math.round((liquid.innerGlow !== undefined ? liquid.innerGlow : 0.25) * 100);
+      valLiquidGlow.innerText = sliderLiquidGlow.value + "%";
+      sliderLiquidBlur.value = liquid.blur !== undefined ? liquid.blur : 8;
+      valLiquidBlur.innerText = sliderLiquidBlur.value + "px";
+
+      // Common controls
+      sliderGutter.value = state.floating.gutter;
+      valGutter.innerText = sliderGutter.value + "px";
+      sliderRadius.value = state.floating.radius;
+      valRadius.innerText = sliderRadius.value + "px";
+
+      // 3. Wallpaper controls
+      switchWallpaper.checked = state.wallpaper.enabled;
+      wallpaperControlsBody.className = state.wallpaper.enabled ? "" : "disabled-group";
+
+      btnTypeVideo.classList.toggle("active", state.wallpaper.type === "video");
+      btnTypeImage.classList.toggle("active", state.wallpaper.type === "image");
+      btnTypeNone.classList.toggle("active", state.wallpaper.type === "none");
+
+      inputWallpaperUrl.value = state.wallpaper.url || "";
+      sliderWpBlur.value = state.wallpaper.blur;
+      valWpBlur.innerText = sliderWpBlur.value + "px";
+      sliderWpBrightness.value = Math.round(state.wallpaper.brightness * 100);
+      valWpBrightness.innerText = sliderWpBrightness.value + "%";
+      sliderWpDim.value = Math.round(state.wallpaper.dim * 100);
+      valWpDim.innerText = sliderWpDim.value + "%";
+
+      appearanceControls.forEach(sync => sync());
+      extraWallpaperControls.forEach(sync => sync());
+
+      // Trigger MD3 extraction from wallpaper
+      if(location.search!=="?desktop") extractMd3ColorFromMedia(state.wallpaper.url, state.wallpaper.enabled ? state.wallpaper.type : 'none');
+    }
+
+    let changeTimer = null;
+    function emitChange() { window.refreshStudioPreview?.();
+      if (changeTimer) clearTimeout(changeTimer);
+      changeTimer = setTimeout(async () => {
+        try {
+          await fetch("/api/theme-change", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(state)
+          });
+        } catch (e) {
+          console.error("Theme change API error:", e);
+        }
+      }, 50);
+    }
+
+    // ========================================================
+    // CDP 免侵入全外置注入与撤销交互 (纯插件架构，免疫本体更新)
+    // ========================================================
+    // ========================================================
+    // 注入前兼容性巡检：把宿主 DOM 的每一项检查结果摊开给用户看
+    // —— 任何必需项不通过就明确报错并禁止注入，而不是"尽力而为"地写进去
+    // ========================================================
+    const compatList = document.getElementById("compat-list");
+    const compatTail = document.getElementById("compat-tail");
+    const compatSummary = document.getElementById("compat-summary");
+    const btnRecheck = document.getElementById("btn-recheck");
+
+    function renderCompat(checks, opts) {
+      const options = opts || {};
+      compatList.innerHTML = "";
+      if (!checks || !checks.length) {
+        compatList.classList.remove("open");
+        compatTail.style.display = "none";
+        return;
+      }
+
+      let hardFail = 0;
+      let softMiss = 0;
+      for (const c of checks) {
+        const item = document.createElement("div");
+        const bad = !c.ok && c.required;
+        const warn = !c.ok && !c.required;
+        item.className = "compat-item " + (c.ok ? "ok" : bad ? "bad" : warn ? "warn" : "");
+        const dot = document.createElement("span");
+        dot.className = "compat-dot";
+        const text = document.createElement("span");
+        text.textContent = c.label + (c.detail ? "（" + c.detail + "）" : "");
+        item.appendChild(dot);
+        item.appendChild(text);
+        compatList.appendChild(item);
+        if (bad) hardFail++;
+        if (warn) softMiss++;
+      }
+
+      compatList.classList.add("open");
+      compatTail.style.display = "flex";
+      if (hardFail > 0) {
+        compatSummary.textContent = `${hardFail} 项必需检查未通过，注入已被禁止`;
+        compatSummary.style.color = "#f87171";
+      } else if (softMiss > 0) {
+        compatSummary.textContent = `必需项全部通过；${softMiss} 项可选能力缺失`;
+        compatSummary.style.color = "#f59e0b";
+      } else {
+        compatSummary.textContent = "全部检查通过，可以安全注入";
+        compatSummary.style.color = "#22c55e";
+      }
+      if (options.error) {
+        compatSummary.textContent = options.error;
+        compatSummary.style.color = "#f87171";
+      }
+    }
+
+    async function runDiagnose() {
+      try {
+        const res = await fetch("/api/diagnose", { cache: "no-store" });
+        const data = await res.json();
+        if (!data.connected) {
+          renderCompat([], {});
+          return data;
+        }
+        renderCompat(data.checks || []);
+        return data;
+      } catch (err) {
+        renderCompat([], {});
+        return null;
+      }
+    }
+
+    btnRecheck.onclick = async () => {
+      btnRecheck.disabled = true;
+      const old = btnRecheck.textContent;
+      btnRecheck.textContent = "校验中…";
+      await runDiagnose();
+      btnRecheck.textContent = old;
+      btnRecheck.disabled = false;
+    };
+
+    // ========================================================
+    // 结构诊断：把"只改了一半"定位到具体样式面
+    // ========================================================
+    const btnAudit = document.getElementById("btn-audit");
+    const auditList = document.getElementById("audit-list");
+    const auditDesc = document.getElementById("audit-desc");
+    const auditActions = document.getElementById("audit-actions");
+    const auditHint = document.getElementById("audit-hint");
+    let lastAuditJson = "";
+
+    function renderAudit(data) {
+      auditList.innerHTML = "";
+      const a = data.audit || {};
+      const surfaces = a.surfaces || [];
+
+      for (const s of surfaces) {
+        const item = document.createElement("div");
+        let cls = "warn";
+        let state = "未匹配";
+        if (s.present) {
+          if (s.collapsed) { cls = "warn"; state = "已收起，跳过"; }
+          else if (!s.applied) {
+            cls = s.optional ? "warn" : "bad";
+            state = s.optional ? "未生效（可选）" : "命中但布局未生效";
+          }
+          else if (s.glassExpected && !s.glassFilter) {
+            cls = "warn";
+            state = "布局已应用，但未检测到材质滤镜";
+          } else if (s.glassExpected) {
+            cls = "ok";
+            state = "布局与材质均已应用";
+          } else { cls = "ok"; state = "已生效"; }
+        } else {
+          cls = s.optional ? "warn" : "bad";
+          state = s.optional ? "未匹配（可选）" : "未匹配";
+        }
+        item.className = "compat-item " + cls;
+        const dot = document.createElement("span");
+        dot.className = "compat-dot";
+        const text = document.createElement("span");
+        text.textContent = s.label + " · " + state;
+        item.appendChild(dot);
+        item.appendChild(text);
+        auditList.appendChild(item);
+      }
+      auditList.classList.add("open");
+
+      const sum = a.summary || {};
+      const cssInfo = data.css || {};
+      auditDesc.innerHTML = "";
+
+      const line1 = document.createElement("div");
+      line1.textContent = `样式面 ${sum.applied || 0}/${sum.total || 0} 生效` +
+        (sum.notApplied && sum.notApplied.length ? `；未生效：${sum.notApplied.join("、")}` : "") +
+        (sum.materialMissing && sum.materialMissing.length ? `；材质滤镜缺失：${sum.materialMissing.join("、")}` : "") +
+        (sum.absent && sum.absent.length ? `；未匹配：${sum.absent.join("、")}` : "");
+      auditDesc.appendChild(line1);
+
+      const line2 = document.createElement("div");
+      line2.className = "audit-src";
+      line2.textContent = `样式表：${cssInfo.source || "?"} · ${cssInfo.chars || 0} 字符 · 注入 ${a.injectedChars || 0} 字符` +
+        ` · 当前视图：${a.view || "?"}`;
+      auditDesc.appendChild(line2);
+
+      lastAuditJson = JSON.stringify(data, null, 2);
+      auditActions.style.display = "flex";
+      auditHint.textContent = "";
+    }
+
+    async function runAudit() {
+      btnAudit.disabled = true;
+      const old = btnAudit.textContent;
+      btnAudit.textContent = "诊断中…";
+      try {
+        const res = await fetch("/api/audit", { cache: "no-store" });
+        const data = await res.json();
+        if (!data.ok) {
+          auditDesc.textContent = "诊断失败：" + (data.error || "未知错误");
+          auditList.innerHTML = "";
+          auditActions.style.display = "none";
+          return;
+        }
+        renderAudit(data);
+      } catch (err) {
+        auditDesc.textContent = "诊断请求失败：" + err.message;
+      } finally {
+        btnAudit.disabled = false;
+        btnAudit.textContent = old;
+      }
+    }
+
+    btnAudit.onclick = runAudit;
+
+    async function copyAudit() {
+      if (!lastAuditJson) return;
+      try {
+        await navigator.clipboard.writeText(lastAuditJson);
+        auditHint.textContent = "已复制到剪贴板";
+      } catch (e) {
+        const ta = document.createElement("textarea");
+        ta.value = lastAuditJson;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          auditHint.textContent = "已复制到剪贴板";
+        } catch (e2) {
+          auditHint.textContent = "复制失败，请改用下载";
+        }
+        document.body.removeChild(ta);
+      }
+    }
+
+    function downloadAudit() {
+      if (!lastAuditJson) return;
+      const blob = new Blob([lastAuditJson], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "antigravity-theme-audit-" + Date.now() + ".json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      auditHint.textContent = "已下载";
+    }
+
+    document.getElementById("btn-audit-copy").onclick = copyAudit;
+    document.getElementById("btn-audit-download").onclick = downloadAudit;
+
+    btnInject.onclick = async () => {
+      hookDesc.innerText = "正在通过 CDP 连接 Antigravity 宿主主窗口并安全校验与注入材质...";
+      btnInject.disabled = true;
+      btnInject.innerText = "正在校验并注入...";
+      try {
+        const res = await fetch("/api/inject", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(state)
+        });
+        const data = await res.json();
+        if (data.success) {
+          state.injection.enabled = true;
+          state.injection.lastError = null;
+          renderCompat(data.checks || []);
+        } else {
+          state.injection.enabled = false;
+          state.injection.lastError = data.error || "注入失败";
+          renderCompat(data.checks || [], { error: data.error });
+        }
+      } catch (err) {
+        state.injection.enabled = false;
+        state.injection.lastError = err.message || "请求注入接口失败";
+      } finally {
+        btnInject.disabled = false;
+        syncUIFromState();
+      }
+    };
+
+    btnEject.onclick = async () => {
+      hookDesc.innerText = "正在通过 CDP 安全撤销注入并完整恢复官方原生界面...";
+      btnEject.disabled = true;
+      btnEject.innerText = "正在安全卸载...";
+      try {
+        const res = await fetch("/api/eject", {
+          method: "POST"
+        });
+        const data = await res.json();
+        if (data.success) {
+          state.injection.enabled = false;
+          state.injection.lastError = null;
+        } else {
+          state.injection.lastError = data.error || "卸载失败";
+        }
+      } catch (err) {
+        state.injection.lastError = err.message || "请求卸载接口失败";
+      } finally {
+        btnEject.disabled = false;
+        syncUIFromState();
+      }
+    };
+
+    // Event Bindings
+    switchFloating.onchange = () => {
+      state.floating.enabled = switchFloating.checked;
+      syncUIFromState();
+      emitChange();
+    };
+
+    btnMatFrosted.onclick = () => {
+      state.floating.material = "frosted";
+      syncUIFromState();
+      emitChange();
+    };
+
+    btnMatLiquid.onclick = () => {
+      state.floating.material = "liquid";
+      syncUIFromState();
+      emitChange();
+    };
+
+    // Frosted inputs
+    sliderFrostedOpacity.oninput = () => {
+      if (!state.floating.frosted) state.floating.frosted = {};
+      state.floating.frosted.opacity = Number(sliderFrostedOpacity.value) / 100;
+      state.floating.opacity = state.floating.frosted.opacity;
+      valFrostedOpacity.innerText = sliderFrostedOpacity.value + "%";
+      emitChange();
+    };
+
+    sliderFrostedBlur.oninput = () => {
+      if (!state.floating.frosted) state.floating.frosted = {};
+      state.floating.frosted.blur = Number(sliderFrostedBlur.value);
+      state.floating.blur = state.floating.frosted.blur;
+      valFrostedBlur.innerText = sliderFrostedBlur.value + "px";
+      emitChange();
+    };
+
+    // Liquid inputs
+    sliderLiquidOpacity.oninput = () => {
+      if (!state.floating.liquid) state.floating.liquid = {};
+      state.floating.liquid.opacity = Number(sliderLiquidOpacity.value) / 100;
+      valLiquidOpacity.innerText = sliderLiquidOpacity.value + "%";
+      emitChange();
+    };
+
+    sliderLiquidRefract.oninput = () => {
+      if (!state.floating.liquid) state.floating.liquid = {};
+      state.floating.liquid.refraction = Number(sliderLiquidRefract.value);
+      valLiquidRefract.innerText = sliderLiquidRefract.value;
+      emitChange();
+    };
+
+    sliderLiquidWave.oninput = () => {
+      if (!state.floating.liquid) state.floating.liquid = {};
+      state.floating.liquid.wave = Number(sliderLiquidWave.value);
+      valLiquidWave.innerText = sliderLiquidWave.value;
+      emitChange();
+    };
+
+    sliderLiquidSpecular.oninput = () => {
+      if (!state.floating.liquid) state.floating.liquid = {};
+      state.floating.liquid.specular = Number(sliderLiquidSpecular.value) / 100;
+      valLiquidSpecular.innerText = sliderLiquidSpecular.value + "%";
+      emitChange();
+    };
+
+    sliderLiquidGlow.oninput = () => {
+      if (!state.floating.liquid) state.floating.liquid = {};
+      state.floating.liquid.innerGlow = Number(sliderLiquidGlow.value) / 100;
+      valLiquidGlow.innerText = sliderLiquidGlow.value + "%";
+      emitChange();
+    };
+
+    sliderLiquidBlur.oninput = () => {
+      if (!state.floating.liquid) state.floating.liquid = {};
+      state.floating.liquid.blur = Number(sliderLiquidBlur.value);
+      valLiquidBlur.innerText = sliderLiquidBlur.value + "px";
+      emitChange();
+    };
+
+    sliderGutter.oninput = () => {
+      state.floating.gutter = Number(sliderGutter.value);
+      valGutter.innerText = sliderGutter.value + "px";
+      emitChange();
+    };
+
+    sliderRadius.oninput = () => {
+      state.floating.radius = Number(sliderRadius.value);
+      valRadius.innerText = sliderRadius.value + "px";
+      emitChange();
+    };
+
+    switchWallpaper.onchange = () => {
+      state.wallpaper.enabled = switchWallpaper.checked;
+      syncUIFromState();
+      emitChange();
+    };
+
+    btnTypeVideo.onclick = () => {
+      state.wallpaper.type = "video";
+      syncUIFromState();
+      emitChange();
+    };
+
+    btnTypeImage.onclick = () => {
+      state.wallpaper.type = "image";
+      syncUIFromState();
+      emitChange();
+    };
+
+    btnTypeNone.onclick = () => {
+      state.wallpaper.type = "none";
+      syncUIFromState();
+      emitChange();
+    };
+
+    inputWallpaperUrl.onchange = () => {
+      state.wallpaper.url = inputWallpaperUrl.value.trim();
+      syncUIFromState();
+      emitChange();
+    };
+
+    // 把选中的绝对路径写入状态并立即预览
+    function applyWallpaperPath(absPath) {
+      if (!absPath) return;
+      const lower = String(absPath).split(/[?#]/)[0].toLowerCase();
+      const vExts = [".mp4", ".webm", ".mov", ".m4v", ".mkv", ".avi", ".ogv"];
+      const isVideo = vExts.some((e) => lower.endsWith(e));
+
+      state.wallpaper.type = isVideo ? "video" : "image";
+      state.wallpaper.url = absPath;
+      state.wallpaper.enabled = true;
+
+      switchWallpaper.checked = true;
+      wallpaperControlsBody.className = "";
+      btnTypeVideo.classList.toggle("active", isVideo);
+      btnTypeImage.classList.toggle("active", !isVideo);
+      btnTypeNone.classList.remove("active");
+
+      inputWallpaperUrl.value = absPath;
+      if(location.search!=="?desktop") extractMd3ColorFromMedia(absPath, state.wallpaper.type);
+      emitChange();
+    }
+
+    const workshopButton = document.getElementById("workshop-open");
+    const workshopResults = document.getElementById("workshop-results");
+    workshopButton.onclick = async () => {
+      workshopResults.hidden = !workshopResults.hidden;
+      if (workshopResults.hidden || workshopResults.querySelector("button")) return;
+      workshopResults.textContent = "正在读取创意工坊…";
+      try {
+        const response = await fetch("/api/workshop");
+        if (!response.ok) throw new Error("无法读取壁纸库");
+        const wallpapers = await response.json();
+        workshopResults.replaceChildren();
+        for (const wallpaper of wallpapers) {
+          const button = document.createElement("button");
+          button.className = "browse-row";
+          button.type = "button";
+          button.style.cssText = "width:100%; text-align:left; color:inherit; border:0; background:transparent";
+          if (wallpaper.preview) {
+            const image = new Image(72, 44);
+            image.loading = "lazy";
+            image.alt = "";
+            image.style.objectFit = "cover";
+            image.src = "/api/media?file=" + encodeURIComponent(wallpaper.preview);
+            button.append(image);
+          }
+          const label = document.createElement("span");
+          label.className = "browse-name";
+          label.textContent = wallpaper.title + (wallpaper.kind === "video" ? " · 视频" : " · 预览图");
+          button.append(label);
+          button.onclick = () => {
+            applyWallpaperPath(wallpaper.media);
+            workshopResults.hidden = true;
+          };
+          workshopResults.append(button);
+        }
+        if (!wallpapers.length) workshopResults.textContent = "没有找到已下载的壁纸。";
+      } catch (error) {
+        workshopResults.textContent = error.message;
+      }
+    };
+
+    // 选择本地文件：走服务端原生对话框拿「绝对路径」
+    // （浏览器 <input type=file> 出于安全只能拿到文件名，无法用于宿主注入）
+    btnChooseFile.onclick = async () => {
+      const original = btnChooseFile.innerText;
+      btnChooseFile.disabled = true;
+      btnChooseFile.innerText = "打开中…";
+      let fallbackReason = "";
+      try {
+        const res = await fetch("/api/pick", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: state.wallpaper.type === "video" ? "video" : "image" })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data.ok && data.path) {
+          applyWallpaperPath(data.path);
+          return;
+        }
+        if (data.code === "CANCELLED") return;
+        fallbackReason = data.error || "原生对话框不可用";
+      } catch (e) {
+        fallbackReason = e.message;
+      } finally {
+        btnChooseFile.disabled = false;
+        btnChooseFile.innerText = original;
+      }
+      // 兜底：内置文件浏览器
+      openFileBrowser(fallbackReason);
+    };
+
+    // ========================================================
+    // 内置文件浏览器（zenity 等原生对话框不可用时的兜底）
+    // ========================================================
+    const browseMask = document.getElementById("browse-mask");
+    const browsePathEl = document.getElementById("browse-path");
+    const browseListEl = document.getElementById("browse-list");
+    const browseHintEl = document.getElementById("browse-hint");
+    const browseCloseBtn = document.getElementById("browse-close");
+    const browseUpBtn = document.getElementById("browse-up");
+    let browseParentDir = null;
+
+    function openFileBrowser(reason) {
+      browseMask.classList.add("open");
+      browseHintEl.textContent = reason ? "原生对话框不可用：" + reason : "";
+      browseTo(null);
+    }
+
+    function closeFileBrowser() {
+      browseMask.classList.remove("open");
+    }
+
+    async function browseTo(dir) {
+      browseListEl.innerHTML = "";
+      const loading = document.createElement("div");
+      loading.className = "browse-empty";
+      loading.textContent = "读取中…";
+      browseListEl.appendChild(loading);
+
+      try {
+        const q = dir ? "?dir=" + encodeURIComponent(dir) : "";
+        const res = await fetch("/api/browse" + q);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "读取目录失败");
+
+        browseParentDir = data.parent;
+        browsePathEl.textContent = data.dir;
+        browsePathEl.title = data.dir;
+        browseListEl.innerHTML = "";
+
+        if (!data.entries.length) {
+          const empty = document.createElement("div");
+          empty.className = "browse-empty";
+          empty.textContent = "该目录下没有图片或视频";
+          browseListEl.appendChild(empty);
+          return;
+        }
+
+        for (const entry of data.entries) {
+          const row = document.createElement("div");
+          row.className = "browse-row";
+
+          const tag = document.createElement("span");
+          tag.className = "browse-tag";
+          tag.textContent = entry.type === "dir" ? "目录" : entry.type === "video" ? "视频" : "图片";
+
+          const name = document.createElement("span");
+          name.className = "browse-name";
+          name.textContent = entry.name;
+          name.title = entry.path;
+
+          row.appendChild(tag);
+          row.appendChild(name);
+          row.onclick = () => {
+            if (entry.type === "dir") {
+              browseTo(entry.path);
+            } else {
+              closeFileBrowser();
+              applyWallpaperPath(entry.path);
+            }
+          };
+          browseListEl.appendChild(row);
+        }
+      } catch (err) {
+        browseListEl.innerHTML = "";
+        const bad = document.createElement("div");
+        bad.className = "browse-empty";
+        bad.textContent = "读取失败：" + err.message;
+        browseListEl.appendChild(bad);
+      }
+    }
+
+    browseCloseBtn.onclick = closeFileBrowser;
+    browseUpBtn.onclick = () => { if (browseParentDir) browseTo(browseParentDir); };
+    browseMask.onclick = (e) => { if (e.target === browseMask) closeFileBrowser(); };
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && browseMask.classList.contains("open")) closeFileBrowser();
+    });
+
+    sliderWpBlur.oninput = () => {
+      state.wallpaper.blur = Number(sliderWpBlur.value);
+      valWpBlur.innerText = sliderWpBlur.value + "px";
+      emitChange();
+    };
+
+    sliderWpBrightness.oninput = () => {
+      state.wallpaper.brightness = Number(sliderWpBrightness.value) / 100;
+      valWpBrightness.innerText = sliderWpBrightness.value + "%";
+      emitChange();
+    };
+
+    sliderWpDim.oninput = () => {
+      state.wallpaper.dim = Number(sliderWpDim.value) / 100;
+      valWpDim.innerText = sliderWpDim.value + "%";
+      emitChange();
+    };
+
+    btnReset.onclick = () => {
+      state.floating = {
+        enabled: true,
+        material: "liquid",
+        gutter: 10,
+        radius: 16,
+        opacity: 0.65,
+        blur: 24,
+        frosted: {
+          opacity: 0.65,
+          blur: 24
+        },
+        liquid: {
+          opacity: 0.35,
+          refraction: 20,
+          wave: 2,
+          blur: 8,
+          specular: 0.75,
+          innerGlow: 0.25
+        }
+      };
+      state.wallpaper = {
+        enabled: false,
+        type: "video",
+        url: "",
+        blur: 0,
+        brightness: 1.0,
+        dim: 0.1,
+        fit: "cover"
+      };
+      syncUIFromState();
+      emitChange();
+    };
+
+    // ========================================================
+    // 引擎性能启动参数（需重启生效，独立开关）
+    // ========================================================
+    const switchLaunchPerf = document.getElementById("switch-launch-perf");
+    const switchLaunchVulkan = document.getElementById("switch-launch-vulkan");
+    const launchPerfSub = document.getElementById("launch-perf-sub");
+    const launchPerfDesc = document.getElementById("launch-perf-desc");
+    const launchPerfBanner = document.getElementById("launch-perf-banner");
+    let launchPerfBusy = false;
+
+    function renderLaunchPerf(data) {
+      if (!data || !switchLaunchPerf) return;
+      const lp = data.config || { enabled: false, vulkan: false };
+      const rec = data.recommended || {};
+      switchLaunchPerf.checked = !!lp.enabled;
+      if (switchLaunchVulkan) switchLaunchVulkan.checked = !!(lp.enabled && lp.vulkan);
+      if (launchPerfSub) launchPerfSub.style.display = lp.enabled ? "block" : "none";
+
+      if (launchPerfDesc && rec.rasterThreads) {
+        launchPerfDesc.textContent = `自动适配本机（${rec.cpuThreads} 线程 / ${rec.totalMemGB}GB 内存）：${rec.rasterThreads} 线程光栅化 · ${rec.maxOldSpaceMB}MB V8 堆 · 调试端口自动避让。`;
+      }
+
+      if (!launchPerfBanner) return;
+      if (!data.supported) {
+        launchPerfBanner.style.display = "block";
+        launchPerfBanner.style.background = "rgba(148, 163, 184, 0.14)";
+        launchPerfBanner.style.color = "var(--text-muted)";
+        launchPerfBanner.textContent = `当前系统 (${data.platform}) 需手动附加启动参数：${data.cliPreview || ""}`;
+      } else if (data.needsRestart) {
+        launchPerfBanner.style.display = "block";
+        launchPerfBanner.style.background = "rgba(245, 158, 11, 0.14)";
+        launchPerfBanner.style.color = "#d97706";
+        launchPerfBanner.textContent = `⚠ 启动参数已写入 ${data.wrapperPath}，请完全退出并手动重启 Antigravity 后生效。`;
+      } else if (lp.enabled && data.active && data.active.detected) {
+        launchPerfBanner.style.display = "block";
+        launchPerfBanner.style.background = "rgba(34, 197, 94, 0.14)";
+        launchPerfBanner.style.color = "#16a34a";
+        const parts = [];
+        if (data.active.rasterThreads) parts.push(`${data.active.rasterThreads} 线程光栅`);
+        if (data.active.maxOldSpaceMB) parts.push(`${data.active.maxOldSpaceMB}MB 堆`);
+        if (data.active.vulkan) parts.push("Vulkan");
+        launchPerfBanner.textContent = `✓ 当前运行进程已生效${parts.length ? "（" + parts.join(" · ") + "）" : ""}`;
+      } else {
+        launchPerfBanner.style.display = "none";
+      }
+    }
+
+    async function loadLaunchPerf() {
+      if (launchPerfBusy) return;
+      try {
+        const res = await fetch("/api/launch-perf", { cache: "no-store" });
+        if (res.ok) renderLaunchPerf(await res.json());
+      } catch (e) {}
+    }
+
+    async function updateLaunchPerf(patch) {
+      if (launchPerfBusy) return;
+      launchPerfBusy = true;
+      if (switchLaunchPerf) switchLaunchPerf.disabled = true;
+      if (switchLaunchVulkan) switchLaunchVulkan.disabled = true;
+      try {
+        const res = await fetch("/api/launch-perf", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch)
+        });
+        const data = await res.json();
+        if (data && data.ok) renderLaunchPerf(data);
+      } catch (e) {
+        console.warn("updateLaunchPerf failed:", e);
+      } finally {
+        launchPerfBusy = false;
+        if (switchLaunchPerf) switchLaunchPerf.disabled = false;
+        if (switchLaunchVulkan) switchLaunchVulkan.disabled = false;
+      }
+    }
+
+    if (switchLaunchPerf) {
+      switchLaunchPerf.onchange = () => {
+        const on = !!switchLaunchPerf.checked;
+        updateLaunchPerf({ enabled: on, vulkan: on && !!(switchLaunchVulkan && switchLaunchVulkan.checked) });
+      };
+    }
+    if (switchLaunchVulkan) {
+      switchLaunchVulkan.onchange = () => {
+        updateLaunchPerf({ enabled: true, vulkan: !!switchLaunchVulkan.checked });
+      };
+    }
+
+    // Load initial status & config from sidecar
+    let lastDiagnoseAt = 0;
+
+    async function init() {
+      try {
+        const res = await fetch("/api/status");
+        if (res.ok) {
+          const data = await res.json();
+          const cfg = data.config || {};
+          if (cfg.injection) Object.assign(state.injection, cfg.injection);
+          if (cfg.floating) {
+            Object.assign(state.floating, cfg.floating);
+            if (cfg.floating.frosted) Object.assign(state.floating.frosted, cfg.floating.frosted);
+            if (cfg.floating.liquid) Object.assign(state.floating.liquid, cfg.floating.liquid);
+          }
+          if (cfg.wallpaper) {
+            Object.assign(state.wallpaper,cfg.wallpaper);
+            const wp=state.wallpaper;
+            if(location.search==="?desktop" && wp.type==="none")wp.enabled=false;
+            if(location.search==="?desktop" && wp.url){
+              const ext=wp.url.split(/[?#]/)[0];
+              const kind=/\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(ext)?"image":/\.(mp4|webm|mov|m4v|ogv)$/i.test(ext)?"video":null;
+              if(kind && kind!==wp.type){wp.type=kind; if(data.cdpConnected && data.hostState?.isInjected) emitChange();}
+            }
+          }
+          if (cfg.appearance) Object.assign(state.appearance, cfg.appearance);
+
+          if (!data.cdpConnected) {
+            state.injection.lastError = `未检测到宿主调试端口 (Port ${data.cdpPort})。请使用官方包装器启动或添加 --remote-debugging-port=${data.cdpPort}`;
+            state.injection.enabled = false;
+          } else {
+            state.injection.enabled = !!(data.hostState?.isInjected ?? data.isInjected);
+            state.injection.lastError = null;
+          }
+        }
+      } catch (e) {
+        console.warn("Could not load status from server, using defaults", e);
+      }
+      syncUIFromState();
+
+      // 兼容性巡检：首次与聚焦时刷新，最多每 30 秒一次，避免频繁走 CDP
+      if (Date.now() - lastDiagnoseAt > 30000) {
+        lastDiagnoseAt = Date.now();
+        runDiagnose();
+        loadLaunchPerf();
+      }
+    }
+
+    if (location.search === '?desktop') {
+ document.title='反重力皮肤控制台'; const favicon=document.createElement('link'); favicon.rel='icon';favicon.href='data:image/png;base64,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';document.head.append(favicon);
+const desk = document.createElement("main");
+desk.id = "skin-studio";
+const el = id => document.getElementById(id);
+desk.innerHTML = `<header class="studio-head"><img src="data:image/png;base64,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" width="42" height="42" alt=""><h1>反重力皮肤控制台</h1></header>
+<div class="studio-layout"><aside><figure><div id="studio-preview"></div><figcaption><small>当前壁纸</small><strong id="studio-name">读取中…</strong></figcaption></figure>
+<nav aria-label="外观设置"><button data-tab="wall" aria-pressed="true">壁纸与播放</button><button data-tab="glass" aria-pressed="false">玻璃与配色</button><button data-tab="service" aria-pressed="false">服务与诊断</button></nav></aside>
+<div class="studio-pages"><section id="wall"><h2>壁纸与播放</h2></section><section id="glass" hidden><h2>玻璃与配色</h2></section><section id="service" hidden><h2>服务与诊断</h2></section></div></div>`;
+document.body.prepend(desk);
+el("wall").append(el("card-wallpaper"));
+el("glass").append(el("appearance-controls"),el("reset-appearance"));
+el("wallpaper-controls-body").append(el("wallpaper-extra-controls"));
+el("wallpaper-controls-body").querySelector("details").remove();
+el("service").append(el("hook-card"),el("card-audit"),el("btn-reset"));
+document.querySelector(".header").hidden=true;
+el("card-wallpaper").querySelector(".card-title").textContent="启用壁纸";
+el("workshop-open").textContent="浏览创意工坊壁纸";
+el("input-wallpaper-url").placeholder="粘贴本地文件路径或网址";
+for(const label of desk.querySelectorAll(".control-label-row > span:first-child")){
+  label.textContent=label.textContent.replace(/\s*\([^)]*\)\s*$/,"");
+}
+for(const button of desk.querySelectorAll("nav button")) button.onclick=()=>{
+  for(const item of desk.querySelectorAll("nav button")){
+    const active=item===button;
+    item.setAttribute("aria-pressed",String(active));
+    el(item.dataset.tab).hidden=!active;
+  }
+};
+
+el("wall").querySelector(".segmented").hidden=true;
+desk.querySelector("nav").remove();
+el("glass").hidden=false;
+const services=document.createElement("details");
+services.innerHTML="<summary>服务与诊断</summary>";
+el("service").before(services);
+services.append(el("service"));
+el("service").hidden=false;
+el("service").querySelector("h2").remove();
+el("wall").querySelector(".card-title").textContent="显示壁纸";
+el("switch-wallpaper").setAttribute("aria-label","显示壁纸");
+inputWallpaperUrl.onchange=()=>{ if(inputWallpaperUrl.value.trim())applyWallpaperPath(inputWallpaperUrl.value.trim()); };
+
+let previous;
+function refreshStudioPreview(){
+  const {url,type,enabled}=state.wallpaper;
+  const key=JSON.stringify([url,type,enabled]);
+  if(previous===key)return;
+  previous=key;
+  const box=el("studio-preview");
+  box.replaceChildren();
+  el("studio-name").textContent=enabled && type!=="none" && url ? url.split(/[\\/]/).pop().split("?")[0] : "已关闭";
+  if(!enabled || !url || type==="none") return;
+  const media=document.createElement(type==="video"?"video":"img");
+  if(type==="video"){media.muted=true;media.preload="auto";media.playsInline=true;}
+  media.src=resolveMediaSrc(url);
+  box.append(media);
+}
+window.refreshStudioPreview=refreshStudioPreview;
+refreshStudioPreview();
+desk.addEventListener("change",()=>queueMicrotask(refreshStudioPreview));
+
+}
+    init();
+
+    // 状态自愈监听与焦点同步
+    window.addEventListener("focus", init);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) init();
+    });
+    setInterval(() => {
+      if (!document.hidden) init();
+    }, 4000);
+  </script>
+
+</body>
+</html>

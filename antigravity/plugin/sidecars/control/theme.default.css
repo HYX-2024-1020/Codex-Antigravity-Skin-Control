@@ -1,0 +1,1635 @@
+/* ========================================================
+   Antigravity Custom Theme (Clean Glassmorphism)
+   ~/.gemini/config/custom-ui/custom.css
+   ======================================================== */
+
+:root {
+  /* 基础毛玻璃参数 */
+  --ag-glass-blur: 24px;
+  --ag-glass-radius: 16px;
+  --ag-glass-opacity: 0.65;
+
+  /* 苹果液态玻璃参数 */
+  --ag-liquid-opacity: 0.35;
+  --ag-liquid-blur: 8px;
+  --ag-liquid-specular: 0.75;
+  --ag-liquid-inner-glow: 0.25;
+  --ag-liquid-saturate: 200%;
+
+  /* 全局统一栅格间隙基准 (Uniform Gutter: 10px) */
+  --ag-gutter: 10px;
+  --ag-gutter-half: 5px;
+
+  /* 壁纸参数 */
+  --ag-wallpaper-blur: 0px;
+  --ag-wallpaper-brightness: 1;
+  --ag-wallpaper-dim: 0.1;
+  --ag-wallpaper-fit: cover;
+}
+
+/* 1. 彻底移除所有与账号、头像、登录相关的 UI 元素 */
+[data-testid*="user-profile"],
+[data-testid*="account"],
+[data-testid*="avatar"],
+[data-testid*="signin"],
+[data-testid*="login"],
+[aria-label*="Account"],
+[aria-label*="Profile"],
+[aria-label*="User Profile"],
+.agy-shell > div:first-child button:has([data-testid*="avatar"]),
+[data-testid="sidebar-split"] > div.flex:first-child button:has([data-testid*="avatar"]),
+.user-profile-button,
+.account-button,
+.account-switcher,
+div[class*="userProfile"],
+div[class*="user-profile"],
+div[class*="AccountMenu"] {
+  display: none !important;
+}
+
+/* 2. 基础窗口与背景透光 */
+html, body, #root, .agy-shell {
+  background-color: transparent !important;
+}
+
+/* 主工作区内部组件背景透明化，透出毛玻璃底板 */
+.agy-shell > div.flex-1 > div.relative.flex .bg-background:not([role="dialog"]):not([role="menu"]):not([role="listbox"]):not(.settings-modal-container):not(.agy-fastpick):not(.surface-glass) {
+  background-color: transparent !important;
+}
+
+/* ========================================================
+   3. 独立悬浮卡片视觉属性（支持双材质：亚克力毛玻璃 / 苹果液态玻璃）
+   涵盖：左侧边栏外层容器、中间主内容区、右侧辅助面板（Auxiliary Pane）
+   ======================================================== */
+.agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child,
+.agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child,
+.agy-sheet > div.relative.flex.w-full.h-full > div:last-child:not([style*="width: 0px"]) {
+  height: calc(100% - calc(var(--ag-gutter) * 2)) !important;
+  border-radius: var(--ag-glass-radius) !important;
+  overflow: hidden !important;
+}
+
+/* 拖拽分割线调整卡片宽度时强制禁用宽度过渡动画，确保 1:1 跟手无滞后（保持材质完整渲染不暂停） */
+body:has([data-sash-handle][data-dragging], [data-testid="tiling-splitter"][data-dragging]) .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child,
+body:has([data-sash-handle][data-dragging], [data-testid="tiling-splitter"][data-dragging]) .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child,
+body:has([data-sash-handle][data-dragging], [data-testid="tiling-splitter"][data-dragging]) .agy-sheet > div.relative.flex.w-full.h-full > div:last-child {
+  transition: none !important;
+}
+
+/* 材质一：亚克力毛玻璃 (Acrylic Frosted Glass) - 浅色模式 */
+:root:not([data-ag-material="liquid"]) .agy-sheet > div.relative.flex.w-full.h-full > div:last-child:not([style*="width: 0px"]),
+[data-ag-material="frosted"] .agy-sheet > div.relative.flex.w-full.h-full > div:last-child:not([style*="width: 0px"]) {
+  background: rgba(255, 255, 255, var(--ag-glass-opacity, 0.6)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.65) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1), 0 1px 4px rgba(0, 0, 0, 0.04) !important;
+}
+
+/* 中间主工作区卡片容器：背景与模糊置于 ::before 伪元素层，彻底避免 Chromium 嵌套 backdrop-filter 导致子组件（输入栏、用户气泡）模糊失效的引擎限制 */
+:root:not([data-ag-material="liquid"]) .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child,
+:root:not([data-ag-material="liquid"]) .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child,
+[data-ag-material="frosted"] .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child,
+[data-ag-material="frosted"] .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: transparent !important;
+  position: relative !important;
+  border: 1px solid rgba(255, 255, 255, 0.65) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1), 0 1px 4px rgba(0, 0, 0, 0.04) !important;
+}
+
+.agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child::before,
+.agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+  background: rgba(255, 255, 255, var(--ag-glass-opacity, 0.6)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(180%) !important;
+}
+
+.agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child > div,
+.agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child > div {
+  position: relative !important;
+  z-index: 1 !important;
+}
+
+/* 材质一：亚克力毛玻璃 (Acrylic Frosted Glass) - 深色模式 */
+:root:not([data-ag-material="liquid"]) body.theme-dark .agy-sheet > div.relative.flex.w-full.h-full > div:last-child:not([style*="width: 0px"]),
+[data-ag-material="frosted"] body.theme-dark .agy-sheet > div.relative.flex.w-full.h-full > div:last-child:not([style*="width: 0px"]),
+:root:not([data-ag-material="liquid"]) body:not(.theme-light) .agy-sheet > div.relative.flex.w-full.h-full > div:last-child:not([style*="width: 0px"]),
+[data-ag-material="frosted"] body:not(.theme-light) .agy-sheet > div.relative.flex.w-full.h-full > div:last-child:not([style*="width: 0px"]) {
+  background: rgba(20, 24, 32, var(--ag-glass-opacity, 0.65)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35) !important;
+}
+
+:root:not([data-ag-material="liquid"]) body.theme-dark .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child,
+:root:not([data-ag-material="liquid"]) body.theme-dark .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child,
+[data-ag-material="frosted"] body.theme-dark .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child,
+[data-ag-material="frosted"] body.theme-dark .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child,
+:root:not([data-ag-material="liquid"]) body:not(.theme-light) .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child,
+:root:not([data-ag-material="liquid"]) body:not(.theme-light) .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child,
+[data-ag-material="frosted"] body:not(.theme-light) .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child,
+[data-ag-material="frosted"] body:not(.theme-light) .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: transparent !important;
+  position: relative !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35) !important;
+}
+
+:root:not([data-ag-material="liquid"]) body.theme-dark .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child::before,
+:root:not([data-ag-material="liquid"]) body.theme-dark .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child::before,
+[data-ag-material="frosted"] body.theme-dark .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child::before,
+[data-ag-material="frosted"] body.theme-dark .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child::before,
+:root:not([data-ag-material="liquid"]) body:not(.theme-light) .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child::before,
+:root:not([data-ag-material="liquid"]) body:not(.theme-light) .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child::before,
+[data-ag-material="frosted"] body:not(.theme-light) .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child::before,
+[data-ag-material="frosted"] body:not(.theme-light) .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child::before {
+  background: rgba(20, 24, 32, var(--ag-glass-opacity, 0.65)) !important;
+}
+
+/* 材质二：苹果液态玻璃 (Apple Liquid Glass) - 浅色模式 */
+[data-ag-material="liquid"] .agy-sheet > div.relative.flex.w-full.h-full > div:last-child:not([style*="width: 0px"]) {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 1.35)) 0%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.75)) 50%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 1.05)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) url(#ag-filter-liquid-refract) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) url(#ag-filter-liquid-refract) !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.9)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 1.25)) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.45)) !important;
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.16),
+    0 6px 16px rgba(0, 0, 0, 0.08),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 45px) rgba(255, 255, 255, var(--ag-liquid-inner-glow, 0.25)),
+    inset 0 -1.5px 0 0 rgba(0, 0, 0, 0.12) !important;
+}
+
+[data-ag-material="liquid"] .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child,
+[data-ag-material="liquid"] .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: transparent !important;
+  position: relative !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.9)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 1.25)) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.45)) !important;
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.16),
+    0 6px 16px rgba(0, 0, 0, 0.08),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 45px) rgba(255, 255, 255, var(--ag-liquid-inner-glow, 0.25)),
+    inset 0 -1.5px 0 0 rgba(0, 0, 0, 0.12) !important;
+}
+
+[data-ag-material="liquid"] .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child::before,
+[data-ag-material="liquid"] .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 1.35)) 0%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.75)) 50%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 1.05)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) url(#ag-filter-liquid-refract) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) url(#ag-filter-liquid-refract) !important;
+}
+
+/* 材质二：苹果液态玻璃 (Apple Liquid Glass) - 深色模式 */
+[data-ag-material="liquid"] body.theme-dark .agy-sheet > div.relative.flex.w-full.h-full > div:last-child:not([style*="width: 0px"]),
+[data-ag-material="liquid"] body:not(.theme-light) .agy-sheet > div.relative.flex.w-full.h-full > div:last-child:not([style*="width: 0px"]) {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.85)) 0%,
+    rgba(20, 24, 34, calc(var(--ag-liquid-opacity, 0.25) * 1.5)) 55%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.35)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) url(#ag-filter-liquid-refract) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) url(#ag-filter-liquid-refract) !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.45)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.95)) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.2)) !important;
+  box-shadow:
+    0 24px 50px rgba(0, 0, 0, 0.45),
+    0 8px 20px rgba(0, 0, 0, 0.22),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.85)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 40px) rgba(255, 255, 255, calc(var(--ag-liquid-inner-glow, 0.25) * 0.6)),
+    inset 0 -1.5px 0 0 rgba(0, 0, 0, 0.35) !important;
+}
+
+[data-ag-material="liquid"] body.theme-dark .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child,
+[data-ag-material="liquid"] body.theme-dark .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child,
+[data-ag-material="liquid"] body:not(.theme-light) .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child,
+[data-ag-material="liquid"] body:not(.theme-light) .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: transparent !important;
+  position: relative !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.45)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.95)) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.2)) !important;
+  box-shadow:
+    0 24px 50px rgba(0, 0, 0, 0.45),
+    0 8px 20px rgba(0, 0, 0, 0.22),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.85)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 40px) rgba(255, 255, 255, calc(var(--ag-liquid-inner-glow, 0.25) * 0.6)),
+    inset 0 -1.5px 0 0 rgba(0, 0, 0, 0.35) !important;
+}
+
+[data-ag-material="liquid"] body.theme-dark .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child::before,
+[data-ag-material="liquid"] body.theme-dark .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child::before,
+[data-ag-material="liquid"] body:not(.theme-light) .agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child::before,
+[data-ag-material="liquid"] body:not(.theme-light) .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.85)) 0%,
+    rgba(20, 24, 34, calc(var(--ag-liquid-opacity, 0.25) * 1.5)) 55%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.35)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) url(#ag-filter-liquid-refract) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) url(#ag-filter-liquid-refract) !important;
+}
+
+/* ========================================================
+   4. 方案 1：全局等距网格系统（Uniform Gutter System）
+   四周到窗口、以及三张卡片之间的间隙由 --ag-gutter 统一驱动
+   ======================================================== */
+/* 左侧边栏卡片：上 var(--ag-gutter)，内侧(右朝向分割线) var(--ag-gutter-half)，下 var(--ag-gutter)，外侧(左) var(--ag-gutter) */
+.agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child {
+  margin: var(--ag-gutter) var(--ag-gutter-half) var(--ag-gutter) var(--ag-gutter) !important;
+}
+
+/* 当左侧边栏收起折叠时，清除其外边距、边框与投影占位，确保右侧主体卡片左侧间距与顶部/底部保持一致 (var(--ag-gutter)) */
+.agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child[style*="width: 0px"],
+.agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child[style*="visibility: hidden"],
+[data-testid="sidebar-split"]:has(> div > .agy-sheet[data-sidebar-closed]) > div.flex:first-child {
+  margin: 0 !important;
+  border: none !important;
+  padding: 0 !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  box-shadow: none !important;
+}
+
+/* 中间主内容区卡片（默认单工作区或右侧辅助窗格关闭时）：
+   上 var(--ag-gutter)，外侧(右) var(--ag-gutter)，下 var(--ag-gutter)，内侧(左朝向分割线) var(--ag-gutter-half) */
+.agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child {
+  margin: var(--ag-gutter) var(--ag-gutter) var(--ag-gutter) var(--ag-gutter-half) !important;
+}
+
+/* 当右侧辅助侧边栏打开时，中间主内容区卡片右侧留 var(--ag-gutter-half) 朝向中间第二条分割线 */
+.agy-sheet > div.relative.flex.w-full.h-full:has(> div:last-child:not([style*="width: 0px"]):not([style*="visibility: hidden"])) > div.flex:first-child {
+  margin-right: var(--ag-gutter-half) !important;
+}
+
+/* 当左侧边栏关闭时，中间主内容区卡片左侧贴近窗口边缘，保留完整的 var(--ag-gutter) 外边距 */
+.agy-sheet[data-sidebar-closed] > div.relative.flex.w-full.h-full > div.flex:first-child {
+  margin-left: var(--ag-gutter) !important;
+}
+
+/* 右侧辅助侧边栏卡片（常规停靠在右侧时）：上 var(--ag-gutter)，外侧(右) var(--ag-gutter)，下 var(--ag-gutter)，内侧(左朝向分割线) var(--ag-gutter-half) */
+.agy-sheet > div.relative.flex.w-full.h-full > div:last-child:not([style*="width: 0px"]):not([style*="position: absolute"]) {
+  margin: var(--ag-gutter) var(--ag-gutter) var(--ag-gutter) var(--ag-gutter-half) !important;
+}
+
+/* 右侧辅助侧边栏最大化（全屏展开）状态：严格锁定在主工作区边界内，固定右缘由右向左展开拉伸，防止瞬移与覆盖左侧边栏 */
+.agy-sheet > div.relative.flex.w-full.h-full > div:last-child[style*="position: absolute"],
+.agy-sheet[data-side-panel-maximized] > div.relative.flex.w-full.h-full > div:last-child {
+  position: absolute !important;
+  left: auto !important;
+  right: var(--ag-gutter) !important;
+  top: var(--ag-gutter) !important;
+  bottom: var(--ag-gutter) !important;
+  width: calc(100% - calc(var(--ag-gutter) + var(--ag-gutter-half))) !important;
+  height: calc(100% - calc(var(--ag-gutter) * 2)) !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  border-radius: var(--ag-glass-radius) !important;
+  border: 1px solid rgba(255, 255, 255, 0.65) !important;
+  overflow: hidden !important;
+  z-index: 20 !important;
+}
+
+body.theme-dark .agy-sheet > div.relative.flex.w-full.h-full > div:last-child[style*="position: absolute"],
+body.theme-dark .agy-sheet[data-side-panel-maximized] > div.relative.flex.w-full.h-full > div:last-child,
+body:not(.theme-light) .agy-sheet > div.relative.flex.w-full.h-full > div:last-child[style*="position: absolute"],
+body:not(.theme-light) .agy-sheet[data-side-panel-maximized] > div.relative.flex.w-full.h-full > div:last-child {
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+/* ========================================================
+   4.5 悬浮布局关闭状态 (Docked Flush Layout)
+   ======================================================== */
+body.ag-floating-disabled {
+  --ag-gutter: 0px !important;
+  --ag-gutter-half: 0px !important;
+  --ag-glass-radius: 0px !important;
+}
+
+body.ag-floating-disabled .agy-sheet > div.relative.flex.w-full.h-full > div:last-child:not([style*="width: 0px"]),
+body.ag-floating-disabled .agy-sheet > div.relative.flex.w-full.h-full > div.flex:first-child {
+  height: 100% !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+body.ag-floating-disabled .agy-sheet > div.relative.flex.w-full.h-full > div:last-child[style*="position: absolute"],
+body.ag-floating-disabled .agy-sheet[data-side-panel-maximized] > div.relative.flex.w-full.h-full > div:last-child {
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* 内部绝对定位宽度矫正与背景透明透光 */
+.agy-sheet > div.relative.flex.w-full.h-full > div:last-child > div[style*="position: absolute"] {
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+}
+
+.agy-sheet > div.relative.flex.w-full.h-full > div:last-child .bg-background {
+  background: transparent !important;
+}
+
+/* ========================================================
+   5. 侧边栏内部容器矫正与水平对称（防止内部多层嵌套卡片）
+   确保左侧边栏外层容器为唯一悬浮卡片，其内部所有嵌套层彻底重置为透明无边框无投影
+   ======================================================== */
+.agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child > div,
+.agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child > div > div {
+  width: 100% !important;
+  height: 100% !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.agy-shell > div.flex-1 > div.relative.flex > div.flex:first-child > div[style*="position: absolute"] {
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  margin: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+/* 内部容器及背景透明化，杜绝多层实心背景堆叠（排除顶栏下拉菜单等 .surface-opaque / .border-menu-border 浮层） */
+div[role="navigation"][aria-label="Sidebar"],
+.bg-sidebar:not(.surface-opaque):not(.border-menu-border) {
+  background: transparent !important;
+  border: none !important;
+}
+
+/* 侧边栏内部分割线严格水平居中对称 */
+div[role="navigation"][aria-label="Sidebar"] div.h-px {
+  background-color: rgba(0, 0, 0, 0.07) !important;
+  margin-left: 8px !important;
+  margin-right: 8px !important;
+}
+
+body.theme-dark div[role="navigation"][aria-label="Sidebar"] div.h-px,
+body:not(.theme-light) div[role="navigation"][aria-label="Sidebar"] div.h-px {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* ========================================================
+   6. 分割线与拖拽 Sash 优化：通透底色，居中胶囊
+   ======================================================== */
+.agy-shell div[style*="clamp(256px"] .bg-border,
+.agy-shell .flex-1 > div.relative.flex > div.flex:first-child > .bg-border,
+.agy-shell .flex-1 > div.relative.flex > .bg-border,
+.agy-sheet > div.relative.flex.w-full.h-full > .bg-border {
+  background: transparent !important;
+  border: none !important;
+}
+
+[data-testid*="sash"] > div > div {
+  border-radius: 4px !important;
+}
+
+/* ========================================================
+   7. 顶部左侧导航工具栏精准对齐（嵌入悬浮侧边栏卡片内顶部）
+   ======================================================== */
+.agy-shell .flex-1 > div.absolute.left-0.top-0,
+.agy-shell > div.flex-1 > div:has(> .flex.items-center.pl-2 > [data-testid="app-icon-new-conversation-button"]) {
+  top: 11px !important;
+  left: 11px !important;
+  z-index: 50 !important;
+  transition: top 0.3s ease, left 0.3s ease !important;
+}
+
+/* ========================================================
+   8. 顶部右侧辅助窗格切换按钮精准对齐（与内容区标题栏操作栏基线平齐）
+   ======================================================== */
+.agy-shell .flex-1 > div.absolute.right-0.top-0,
+.agy-shell > div.flex-1 > div:has(> div > [data-testid="toggle-aux-sidebar"]) {
+  top: 11px !important;
+  right: 11px !important;
+  z-index: 50 !important;
+  transition: top 0.3s ease, right 0.3s ease !important;
+}
+
+/* ========================================================
+   9. 内置浏览器 (Webview) 与插件页 (Iframe) 底部圆角裁剪（消除直角与白角溢出）
+   ======================================================== */
+webview,
+.agy-sheet > div.relative.flex.w-full.h-full > div:last-child div:has(> webview),
+div[style*="position-anchor:"],
+iframe,
+.agy-sheet > div.absolute.inset-0.pointer-events-none.overflow-clip.z-20 > div,
+.agy-sheet > div.absolute.inset-0.pointer-events-none.overflow-clip.z-20 > div > div,
+.agy-sheet > div.absolute.inset-0.pointer-events-none.overflow-clip.z-20 > div > div > div,
+.agy-sheet > div.relative.flex.w-full.h-full > div:last-child div:has(> iframe),
+.agy-sheet > div.relative.flex.w-full.h-full > div:last-child iframe {
+  border-bottom-left-radius: var(--ag-glass-radius) !important;
+  border-bottom-right-radius: var(--ag-glass-radius) !important;
+  overflow: hidden !important;
+  clip-path: inset(0 round 0 0 var(--ag-glass-radius) var(--ag-glass-radius)) !important;
+}
+
+iframe {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+.agy-sheet iframe,
+.agy-sheet > div.relative.flex.w-full.h-full > div:last-child div:has(> iframe),
+.agy-sheet > div.relative.flex.w-full.h-full > div:last-child .bg-background,
+.agy-sheet > div.absolute.inset-0.pointer-events-none.overflow-clip.z-20 > div,
+.agy-sheet > div.absolute.inset-0.pointer-events-none.overflow-clip.z-20 > div > div {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* ========================================================
+   10. 设置弹窗、对话框、顶栏/浮动菜单、悬停提示与通知（全面接入双材质控制）
+   说明：所有浮层均接入控制中心的「亚克力毛玻璃 / 苹果液态玻璃」材质与滑块联动，
+   透明度、模糊度、液态高光与内发光完全直连控制中心变量，无下限死区，随滑块 0~100% 实时响应。
+   ======================================================== */
+
+/* 10.1 设置弹窗主体面板 */
+:root:not([data-ag-material="liquid"]) :is(.settings-modal-container, [role="dialog"].settings-modal-container),
+[data-ag-material="frosted"] :is(.settings-modal-container, [role="dialog"].settings-modal-container) {
+  background: rgba(255, 255, 255, calc(var(--ag-glass-opacity, 0.65) * 0.55 + 0.40)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(185%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.8) !important;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.18), 0 0 1px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* 确保设置卡片内部子容器透明，不遮挡卡片本身的毛玻璃底板与圆角 */
+.settings-modal-container .bg-background {
+  background: transparent !important;
+}
+
+:root:not([data-ag-material="liquid"]) :is(body.theme-dark, body:not(.theme-light)) :is(.settings-modal-container, [role="dialog"].settings-modal-container),
+[data-ag-material="frosted"] :is(body.theme-dark, body:not(.theme-light)) :is(.settings-modal-container, [role="dialog"].settings-modal-container) {
+  background: rgba(24, 28, 38, calc(var(--ag-glass-opacity, 0.65) * 0.45 + 0.50)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55) !important;
+}
+
+[data-ag-material="liquid"] :is(.settings-modal-container, [role="dialog"].settings-modal-container) {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.55 + 0.45)) 0%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.40 + 0.35)) 50%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.50 + 0.42)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.9)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)) !important;
+  box-shadow:
+    0 25px 60px rgba(0, 0, 0, 0.18),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 36px) rgba(255, 255, 255, var(--ag-liquid-inner-glow, 0.25)) !important;
+}
+
+[data-ag-material="liquid"] :is(body.theme-dark, body:not(.theme-light)) :is(.settings-modal-container, [role="dialog"].settings-modal-container) {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.25 + 0.08)) 0%,
+    rgba(20, 24, 34, calc(var(--ag-liquid-opacity, 0.25) * 0.45 + 0.55)) 55%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.18 + 0.06)) 100%
+  ) !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.4 + 0.12)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.8 + 0.12)) !important;
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.55),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.75)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 36px) rgba(255, 255, 255, calc(var(--ag-liquid-inner-glow, 0.25) * 0.4)) !important;
+}
+
+/* 设置弹窗背景虚化遮罩（浅色模式用亮透微纱避免透出黑灰发暗，深色模式保留暗色虚化） */
+.settings-modal-backdrop {
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  background-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+:is(body.theme-dark, html.dark body, body:not(.theme-light)) .settings-modal-backdrop {
+  background-color: rgba(0, 0, 0, 0.38) !important;
+}
+
+/* 10.2 & 10.3 & 10.5 快捷命令面板、对话框、顶栏导航菜单、浮动下拉菜单与通知 Toast（统一接入双材质控制） */
+[data-testid="title-menu-bar"] .surface-opaque,
+[data-testid="title-menu-bar"] .border-menu-border {
+  border-radius: min(var(--ag-glass-radius, 12px), 12px) !important;
+  overflow: hidden !important;
+}
+
+/* 亚克力毛玻璃 (Frosted) - 浅色模式 */
+:root:not([data-ag-material="liquid"]) :is(
+  .agy-fastpick,
+  [role="alertdialog"],
+  div[data-state="open"] > [role="dialog"]:not(.settings-modal-container),
+  [data-radix-select-content],
+  [data-radix-popover-content],
+  [data-testid="title-menu-bar"] .surface-opaque,
+  [data-testid="title-menu-bar"] .border-menu-border,
+  .surface-opaque.border-menu-border,
+  .surface-glass:not(.agy-fastpick):not([role="tooltip"]):not(.compact-tooltip):not([role="menu"]):not([data-radix-menu-content]):not([data-radix-dropdown-menu-content]),
+  .toast-root > div,
+  div[role="status"]:has(> .toast-title),
+  .toast-viewport > div
+),
+[data-ag-material="frosted"] :is(
+  .agy-fastpick,
+  [role="alertdialog"],
+  div[data-state="open"] > [role="dialog"]:not(.settings-modal-container),
+  [data-radix-select-content],
+  [data-radix-popover-content],
+  [data-testid="title-menu-bar"] .surface-opaque,
+  [data-testid="title-menu-bar"] .border-menu-border,
+  .surface-opaque.border-menu-border,
+  .surface-glass:not(.agy-fastpick):not([role="tooltip"]):not(.compact-tooltip):not([role="menu"]):not([data-radix-menu-content]):not([data-radix-dropdown-menu-content]),
+  .toast-root > div,
+  div[role="status"]:has(> .toast-title),
+  .toast-viewport > div
+) {
+  background: rgba(255, 255, 255, var(--ag-glass-opacity, 0.65)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  border: 1px solid rgba(0, 0, 0, 0.09) !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.15), 0 2px 8px rgba(0, 0, 0, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+
+/* 亚克力毛玻璃 (Frosted) - 深色模式 */
+:root:not([data-ag-material="liquid"]) :is(body.theme-dark, html.dark body, body:not(.theme-light)) :is(
+  .agy-fastpick,
+  [role="alertdialog"],
+  div[data-state="open"] > [role="dialog"]:not(.settings-modal-container),
+  [data-radix-select-content],
+  [data-radix-popover-content],
+  [data-testid="title-menu-bar"] .surface-opaque,
+  [data-testid="title-menu-bar"] .border-menu-border,
+  .surface-opaque.border-menu-border,
+  .surface-glass:not(.agy-fastpick):not([role="tooltip"]):not(.compact-tooltip):not([role="menu"]):not([data-radix-menu-content]):not([data-radix-dropdown-menu-content]),
+  .toast-root > div,
+  div[role="status"]:has(> .toast-title),
+  .toast-viewport > div
+),
+[data-ag-material="frosted"] :is(body.theme-dark, html.dark body, body:not(.theme-light)) :is(
+  .agy-fastpick,
+  [role="alertdialog"],
+  div[data-state="open"] > [role="dialog"]:not(.settings-modal-container),
+  [data-radix-select-content],
+  [data-radix-popover-content],
+  [data-testid="title-menu-bar"] .surface-opaque,
+  [data-testid="title-menu-bar"] .border-menu-border,
+  .surface-opaque.border-menu-border,
+  .surface-glass:not(.agy-fastpick):not([role="tooltip"]):not(.compact-tooltip):not([role="menu"]):not([data-radix-menu-content]):not([data-radix-dropdown-menu-content]),
+  .toast-root > div,
+  div[role="status"]:has(> .toast-title),
+  .toast-viewport > div
+) {
+  background: rgba(24, 28, 38, var(--ag-glass-opacity, 0.65)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.46) !important;
+}
+
+/* 苹果液态玻璃 (Liquid) - 浅色模式 */
+[data-ag-material="liquid"] :is(
+  .agy-fastpick,
+  [role="alertdialog"],
+  div[data-state="open"] > [role="dialog"]:not(.settings-modal-container),
+  [data-radix-select-content],
+  [data-radix-popover-content],
+  [data-testid="title-menu-bar"] .surface-opaque,
+  [data-testid="title-menu-bar"] .border-menu-border,
+  .surface-opaque.border-menu-border,
+  .surface-glass:not(.agy-fastpick):not([role="tooltip"]):not(.compact-tooltip):not([role="menu"]):not([data-radix-menu-content]):not([data-radix-dropdown-menu-content]),
+  .toast-root > div,
+  div[role="status"]:has(> .toast-title),
+  .toast-viewport > div
+) {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 1.0)) 0%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.55)) 50%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.85)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.9)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.14),
+    0 4px 12px rgba(0, 0, 0, 0.06),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 32px) rgba(255, 255, 255, var(--ag-liquid-inner-glow, 0.25)) !important;
+}
+
+/* 苹果液态玻璃 (Liquid) - 深色模式 */
+[data-ag-material="liquid"] :is(body.theme-dark, html.dark body, body:not(.theme-light)) :is(
+  .agy-fastpick,
+  [role="alertdialog"],
+  div[data-state="open"] > [role="dialog"]:not(.settings-modal-container),
+  [data-radix-select-content],
+  [data-radix-popover-content],
+  [data-testid="title-menu-bar"] .surface-opaque,
+  [data-testid="title-menu-bar"] .border-menu-border,
+  .surface-opaque.border-menu-border,
+  .surface-glass:not(.agy-fastpick):not([role="tooltip"]):not(.compact-tooltip):not([role="menu"]):not([data-radix-menu-content]):not([data-radix-dropdown-menu-content]),
+  .toast-root > div,
+  div[role="status"]:has(> .toast-title),
+  .toast-viewport > div
+) {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.32 + 0.06)) 0%,
+    rgba(20, 24, 34, calc(var(--ag-liquid-opacity, 0.25) * 1.2)) 55%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.22 + 0.04)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.45 + 0.12)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.85 + 0.12)) !important;
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.48),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.8)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 32px) rgba(255, 255, 255, calc(var(--ag-liquid-inner-glow, 0.25) * 0.45)) !important;
+}
+
+/* 10.3.1 多级嵌套菜单 ([role="menu"]) 独立 ::before 模糊层
+   根因：Base UI 二级子菜单挂载在一级 [role="menu"] 内部，若一级菜单自身挂 backdrop-filter 会创建
+   Chromium Backdrop Root，导致二级子菜单的 backdrop-filter 失效；改为 ::before 绘制背景与模糊，
+   使一、二、三级菜单互为兄弟伪元素，全部可独立采样下方背景与 iframe。 */
+:is([role="menu"], [data-radix-menu-content], [data-radix-dropdown-menu-content]) {
+  background: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  position: relative !important;
+}
+
+:is([role="menu"], [data-radix-menu-content], [data-radix-dropdown-menu-content]) > :not([role="presentation"]) {
+  position: relative !important;
+  z-index: 1 !important;
+}
+
+:is([role="menu"], [data-radix-menu-content], [data-radix-dropdown-menu-content])::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  border-radius: inherit !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+}
+
+/* 菜单边框与投影：浅色毛玻璃 */
+:root:not([data-ag-material="liquid"]) :is([role="menu"], [data-radix-menu-content], [data-radix-dropdown-menu-content]),
+[data-ag-material="frosted"] :is([role="menu"], [data-radix-menu-content], [data-radix-dropdown-menu-content]) {
+  border: 1px solid rgba(0, 0, 0, 0.09) !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.15), 0 2px 8px rgba(0, 0, 0, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+
+:root:not([data-ag-material="liquid"]) :is([role="menu"], [data-radix-menu-content], [data-radix-dropdown-menu-content])::before,
+[data-ag-material="frosted"] :is([role="menu"], [data-radix-menu-content], [data-radix-dropdown-menu-content])::before {
+  background: rgba(255, 255, 255, var(--ag-glass-opacity, 0.65)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+}
+
+/* 菜单边框与投影：深色毛玻璃 */
+:root:not([data-ag-material="liquid"]) :is(body.theme-dark, html.dark body, body:not(.theme-light)) :is([role="menu"], [data-radix-menu-content], [data-radix-dropdown-menu-content]),
+[data-ag-material="frosted"] :is(body.theme-dark, html.dark body, body:not(.theme-light)) :is([role="menu"], [data-radix-menu-content], [data-radix-dropdown-menu-content]) {
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.46) !important;
+}
+
+:root:not([data-ag-material="liquid"]) :is(body.theme-dark, html.dark body, body:not(.theme-light)) :is([role="menu"], [data-radix-menu-content], [data-radix-dropdown-menu-content])::before,
+[data-ag-material="frosted"] :is(body.theme-dark, html.dark body, body:not(.theme-light)) :is([role="menu"], [data-radix-menu-content], [data-radix-dropdown-menu-content])::before {
+  background: rgba(24, 28, 38, var(--ag-glass-opacity, 0.65)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+}
+
+/* 菜单边框与投影：浅色液态玻璃 */
+[data-ag-material="liquid"] :is([role="menu"], [data-radix-menu-content], [data-radix-dropdown-menu-content]) {
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.9)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.14),
+    0 4px 12px rgba(0, 0, 0, 0.06),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 32px) rgba(255, 255, 255, var(--ag-liquid-inner-glow, 0.25)) !important;
+}
+
+[data-ag-material="liquid"] :is([role="menu"], [data-radix-menu-content], [data-radix-dropdown-menu-content])::before {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 1.0)) 0%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.55)) 50%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.85)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+}
+
+/* 菜单边框与投影：深色液态玻璃 */
+[data-ag-material="liquid"] :is(body.theme-dark, html.dark body, body:not(.theme-light)) :is([role="menu"], [data-radix-menu-content], [data-radix-dropdown-menu-content]) {
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.45 + 0.12)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.85 + 0.12)) !important;
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.48),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.8)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 32px) rgba(255, 255, 255, calc(var(--ag-liquid-inner-glow, 0.25) * 0.45)) !important;
+}
+
+[data-ag-material="liquid"] :is(body.theme-dark, html.dark body, body:not(.theme-light)) :is([role="menu"], [data-radix-menu-content], [data-radix-dropdown-menu-content])::before {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.32 + 0.06)) 0%,
+    rgba(20, 24, 34, calc(var(--ag-liquid-opacity, 0.25) * 1.2)) 55%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.22 + 0.04)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+}
+
+/* 10.4 悬停提示 Tooltip（同样接入双材质控制，按深浅主题保持高对比度文字可读性） */
+:root:not([data-ag-material="liquid"]) :is([role="tooltip"], .compact-tooltip, [role="tooltip"].surface-glass),
+[data-ag-material="frosted"] :is([role="tooltip"], .compact-tooltip, [role="tooltip"].surface-glass) {
+  background: rgba(255, 255, 255, var(--ag-glass-opacity, 0.65)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(185%) !important;
+  color: #18181b !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14), 0 1px 4px rgba(0, 0, 0, 0.06) !important;
+}
+
+[data-ag-material="liquid"] :is([role="tooltip"], .compact-tooltip, [role="tooltip"].surface-glass) {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 1.0)) 0%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.65)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  color: #18181b !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.9)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)) !important;
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.14),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 24px) rgba(255, 255, 255, var(--ag-liquid-inner-glow, 0.25)) !important;
+}
+
+:is([role="tooltip"], .compact-tooltip) :is(.text-muted-foreground, kbd) {
+  color: #52525b !important;
+}
+
+:root:not([data-ag-material="liquid"]) :is(body.theme-dark, html.dark body, body:not(.theme-light)) :is([role="tooltip"], .compact-tooltip, [role="tooltip"].surface-glass),
+[data-ag-material="frosted"] :is(body.theme-dark, html.dark body, body:not(.theme-light)) :is([role="tooltip"], .compact-tooltip, [role="tooltip"].surface-glass) {
+  background: rgba(24, 28, 38, var(--ag-glass-opacity, 0.65)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(185%) !important;
+  color: #f4f4f5 !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45) !important;
+}
+
+[data-ag-material="liquid"] :is(body.theme-dark, html.dark body, body:not(.theme-light)) :is([role="tooltip"], .compact-tooltip, [role="tooltip"].surface-glass) {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.3 + 0.06)) 0%,
+    rgba(22, 26, 36, calc(var(--ag-liquid-opacity, 0.25) * 1.2)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  color: #f4f4f5 !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.45 + 0.12)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.85 + 0.12)) !important;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.46),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.8)) !important;
+}
+
+:is(body.theme-dark, html.dark body, body:not(.theme-light)) :is([role="tooltip"], .compact-tooltip) :is(.text-muted-foreground, kbd) {
+  color: rgba(228, 228, 231, 0.72) !important;
+}
+
+/* ========================================================
+   11. 对话输入框真·悬浮体验与遮罩优化（范围限制+微透出文字）
+   ======================================================== */
+/* 11.1 浮动输入栏容器：悬浮于对话流上方，不挤占正文 flex 布局 */
+.agy-sheet div.relative.w-full.px-4.pb-2:has(#antigravity\.agentSidePanelInputBox) {
+  position: absolute !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  z-index: 30 !important;
+  pointer-events: none !important;
+}
+
+#antigravity\.agentSidePanelInputBox,
+.surface-composer,
+[data-testid="running-items-panel"],
+[data-testid="interaction-takeover-card"],
+[data-testid="side-question-panel"],
+.agy-takeover-frame {
+  pointer-events: auto !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* 11.2 消息滚动视口高度填满到底部，禁止任何 mask-image 与 isolation 以保证子元素 backdrop-filter 能穿透模糊底板壁纸 */
+.relative.self-stretch.flex-grow.min-h-0 {
+  height: 100% !important;
+}
+
+[data-testid="autoscroll-viewport"] {
+  padding-bottom: 120px !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  isolation: auto !important;
+}
+
+/* 超长对话/大文件单线程布局减负：对视口外的历史消息轮次与大代码块启用原生 content-visibility: auto，
+   进入视口时自动全量渲染不破坏任何交互与悬停菜单，离屏时跳过 Layout/Paint 降低主线程 O(N) 开销 */
+[data-testid="autoscroll-viewport"] .relative.flex.flex-col.gap-y-3 > div {
+  content-visibility: auto !important;
+  contain-intrinsic-size: auto 180px !important;
+}
+
+[data-testid="autoscroll-viewport"] pre {
+  content-visibility: auto !important;
+  contain-intrinsic-size: auto 120px !important;
+}
+
+/* 彻底隐藏官方白底线性渐变遮罩层（杜绝死白方块、消除直角溢出并恢复输入框透视与模糊）
+   注意：必须排除右侧边栏标签页的关闭操作栏（.agy-hover-actions），避免误伤标签页关闭叉叉 */
+div.absolute.bottom-0.z-10.pointer-events-none[style*="linear-gradient"]:not(.agy-hover-actions):not(.agy-aux-tab *) {
+  display: none !important;
+}
+
+/* 顶部粘性消息容器背景透明化（彻底消除粘性横梁白条与四周渐变遮罩） */
+.md-sticky-message-bleed {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+.md-sticky-message-bleed::before,
+.md-sticky-message-bleed::after {
+  display: none !important;
+  content: none !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+[data-testid="autoscroll-viewport"] div:has(> .md-sticky-message-bleed) {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* ========================================================
+   11.4 用户消息气泡双材质玻璃化（右侧对齐收敛，消除全宽拉伸与实心色块）
+   ======================================================== */
+
+/* 确保用户消息外层所有容器均允许悬浮工具栏溢出显示，彻底解决工具栏被切平 (overflow: hidden) 的缺陷 */
+div[data-testid="user-input-step"],
+.group\/user-input-step,
+.group\/user-input-step > div,
+.group\/user-input-step .bg-card-border,
+div[data-testid="user-message-bubble"] {
+  overflow: visible !important;
+}
+
+/* 用户消息外层行容器：右侧对齐 */
+div[data-testid="user-input-step"],
+.group\/user-input-step {
+  align-items: flex-end !important;
+  padding-top: 10px !important;
+  padding-bottom: 4px !important;
+}
+
+div[data-testid="user-input-step"] > div.w-full,
+.group\/user-input-step > div.w-full {
+  width: 100% !important;
+  max-width: 100% !important;
+  display: flex !important;
+  justify-content: flex-end !important;
+}
+
+/* 消除用户消息 1px 边框包装容器的实心色块 */
+div[data-testid="user-input-step"] .bg-card-border,
+.group\/user-input-step .bg-card-border {
+  background: transparent !important;
+  padding: 0 !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+  display: flex !important;
+  justify-content: flex-end !important;
+}
+
+/* 用户消息气泡核心容器：随文本内容自适应缩放，padding 与官方保持一致 */
+div[data-testid="user-message-bubble"] {
+  width: fit-content !important;
+  min-width: 48px !important;
+  max-width: 100% !important;
+  padding: 8px 12px !important;
+  border-radius: 18px !important;
+  position: relative !important;
+  box-sizing: border-box !important;
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+/* 材质一：用户消息气泡 - 亚克力毛玻璃 (Acrylic Frosted Glass) - 浅色模式 */
+:root:not([data-ag-material="liquid"]) div[data-testid="user-message-bubble"],
+[data-ag-material="frosted"] div[data-testid="user-message-bubble"] {
+  background: rgba(255, 255, 255, calc(var(--ag-glass-opacity, 0.65) * 0.55)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.8) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.9) !important;
+  color: var(--foreground) !important;
+}
+
+/* 材质一：用户消息气泡 - 亚克力毛玻璃 (Acrylic Frosted Glass) - 深色模式 */
+:root:not([data-ag-material="liquid"]) body.theme-dark div[data-testid="user-message-bubble"],
+:root:not([data-ag-material="liquid"]) body:not(.theme-light) div[data-testid="user-message-bubble"],
+[data-ag-material="frosted"] body.theme-dark div[data-testid="user-message-bubble"],
+[data-ag-material="frosted"] body:not(.theme-light) div[data-testid="user-message-bubble"] {
+  background: rgba(25, 30, 42, calc(var(--ag-glass-opacity, 0.65) * 0.75)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.1) !important;
+  color: var(--foreground) !important;
+}
+
+/* 材质二：用户消息气泡 - 苹果液态玻璃 (Apple Liquid Glass) - 浅色模式 */
+[data-ag-material="liquid"] div[data-testid="user-message-bubble"] {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.7)) 0%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.35)) 50%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.6)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.8)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)) !important;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.08),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 30px) rgba(255, 255, 255, var(--ag-liquid-inner-glow, 0.25)) !important;
+  color: var(--foreground) !important;
+}
+
+/* 材质二：用户消息气泡 - 苹果液态玻璃 (Apple Liquid Glass) - 深色模式 */
+[data-ag-material="liquid"] body.theme-dark div[data-testid="user-message-bubble"],
+[data-ag-material="liquid"] body:not(.theme-light) div[data-testid="user-message-bubble"] {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.4)) 0%,
+    rgba(20, 24, 36, calc(var(--ag-liquid-opacity, 0.25) * 0.8)) 55%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.2)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.4)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.85)) !important;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.35),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.85)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 30px) rgba(255, 255, 255, calc(var(--ag-liquid-inner-glow, 0.25) * 0.5)) !important;
+  color: var(--foreground) !important;
+}
+
+/* 用户消息悬浮按钮操作栏：
+   定位在气泡左侧外沿，垂直居中对齐，单行不换行，彻底消除重叠遮挡与高度裁剪 */
+div[data-testid="user-input-step"] .user-input-buttons-container,
+.group\/user-input-step .user-input-buttons-container {
+  position: absolute !important;
+  right: calc(100% + 10px) !important;
+  left: auto !important;
+  top: 50% !important;
+  bottom: auto !important;
+  transform: translateY(-50%) !important;
+  white-space: nowrap !important;
+  width: max-content !important;
+  height: 32px !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  padding: 4px 10px !important;
+  border-radius: 9999px !important;
+  z-index: 60 !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+  backdrop-filter: blur(14px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.7) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12) !important;
+}
+
+.user-input-buttons-container span {
+  white-space: nowrap !important;
+  width: auto !important;
+  height: auto !important;
+  line-height: 1 !important;
+  margin-right: 8px !important;
+}
+
+body.theme-dark div[data-testid="user-input-step"] .user-input-buttons-container,
+body.theme-dark .group\/user-input-step .user-input-buttons-container,
+:root:not(.theme-light) div[data-testid="user-input-step"] .user-input-buttons-container,
+:root:not(.theme-light) .group\/user-input-step .user-input-buttons-container {
+  background: rgba(26, 30, 42, 0.88) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* ========================================================
+   11.5 输入框容器与主体卡片双材质控制（毛玻璃通透与文字透出）
+   ======================================================== */
+
+/* 确保输入栏外层容器允许下拉联想/命令弹窗（如 / 斜杠菜单与 @ 提及列表）溢出显示 */
+#antigravity\.agentSidePanelInputBox,
+.surface-composer {
+  border-radius: var(--ag-glass-radius, 16px) !important;
+  overflow: visible !important;
+  background: transparent !important;
+}
+
+/* 材质一：输入框主体卡片 - 亚克力毛玻璃 (Acrylic Frosted Glass) - 浅色模式 */
+:root:not([data-ag-material="liquid"]) .surface-composer-card,
+:root:not([data-ag-material="liquid"]) #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]),
+[data-ag-material="frosted"] .surface-composer-card,
+[data-ag-material="frosted"] #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]) {
+  background: rgba(255, 255, 255, calc(var(--ag-glass-opacity, 0.65) * 0.55)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.8) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12), 0 3px 8px rgba(0, 0, 0, 0.04) !important;
+  border-radius: var(--ag-glass-radius, 16px) !important;
+  overflow: hidden !important;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+:root:not([data-ag-material="liquid"]) .surface-composer-card:hover,
+:root:not([data-ag-material="liquid"]) .surface-composer-card:focus-within,
+:root:not([data-ag-material="liquid"]) #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]):hover,
+:root:not([data-ag-material="liquid"]) #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]):focus-within,
+[data-ag-material="frosted"] .surface-composer-card:hover,
+[data-ag-material="frosted"] .surface-composer-card:focus-within,
+[data-ag-material="frosted"] #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]):hover,
+[data-ag-material="frosted"] #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]):focus-within {
+  background: rgba(255, 255, 255, calc(var(--ag-glass-opacity, 0.65) * 0.7)) !important;
+  border-color: rgba(255, 255, 255, 0.95) !important;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.16), 0 4px 12px rgba(0, 0, 0, 0.06) !important;
+}
+
+/* 材质一：输入框主体卡片 - 亚克力毛玻璃 (Acrylic Frosted Glass) - 深色模式 */
+:root:not([data-ag-material="liquid"]) body.theme-dark .surface-composer-card,
+:root:not([data-ag-material="liquid"]) body.theme-dark #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]),
+:root:not([data-ag-material="liquid"]) body:not(.theme-light) .surface-composer-card,
+:root:not([data-ag-material="liquid"]) body:not(.theme-light) #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]),
+[data-ag-material="frosted"] body.theme-dark .surface-composer-card,
+[data-ag-material="frosted"] body.theme-dark #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]),
+[data-ag-material="frosted"] body:not(.theme-light) .surface-composer-card,
+[data-ag-material="frosted"] body:not(.theme-light) #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]) {
+  background: rgba(20, 24, 34, calc(var(--ag-glass-opacity, 0.65) * 0.75)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45) !important;
+  border-radius: var(--ag-glass-radius, 16px) !important;
+  overflow: hidden !important;
+}
+
+:root:not([data-ag-material="liquid"]) body.theme-dark .surface-composer-card:hover,
+:root:not([data-ag-material="liquid"]) body.theme-dark .surface-composer-card:focus-within,
+:root:not([data-ag-material="liquid"]) body:not(.theme-light) .surface-composer-card:hover,
+:root:not([data-ag-material="liquid"]) body:not(.theme-light) .surface-composer-card:focus-within,
+[data-ag-material="frosted"] body.theme-dark .surface-composer-card:hover,
+[data-ag-material="frosted"] body.theme-dark .surface-composer-card:focus-within,
+[data-ag-material="frosted"] body:not(.theme-light) .surface-composer-card:hover,
+[data-ag-material="frosted"] body:not(.theme-light) .surface-composer-card:focus-within {
+  background: rgba(26, 32, 44, calc(var(--ag-glass-opacity, 0.65) * 0.85)) !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* 材质二：输入框主体卡片 - 苹果液态玻璃 (Apple Liquid Glass) - 浅色模式 */
+[data-ag-material="liquid"] .surface-composer-card,
+[data-ag-material="liquid"] #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]) {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.75)) 0%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.35)) 50%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.65)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.85)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.4)) !important;
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.12),
+    0 4px 12px rgba(0, 0, 0, 0.05),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 40px) rgba(255, 255, 255, var(--ag-liquid-inner-glow, 0.25)),
+    inset 0 -1.5px 0 0 rgba(0, 0, 0, 0.1) !important;
+  border-radius: var(--ag-glass-radius, 16px) !important;
+  overflow: hidden !important;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+[data-ag-material="liquid"] .surface-composer-card:hover,
+[data-ag-material="liquid"] .surface-composer-card:focus-within,
+[data-ag-material="liquid"] #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]):hover,
+[data-ag-material="liquid"] #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]):focus-within {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.85)) 0%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.45)) 50%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.75)) 100%
+  ) !important;
+  border-top-color: rgba(255, 255, 255, 1) !important;
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.16),
+    0 6px 16px rgba(0, 0, 0, 0.08),
+    inset 0 2px 0 0 rgba(255, 255, 255, 1),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 50px) rgba(255, 255, 255, calc(var(--ag-liquid-inner-glow, 0.25) * 1.2)),
+    inset 0 -1.5px 0 0 rgba(0, 0, 0, 0.12) !important;
+}
+
+/* 材质二：输入框主体卡片 - 苹果液态玻璃 (Apple Liquid Glass) - 深色模式 */
+[data-ag-material="liquid"] body.theme-dark .surface-composer-card,
+[data-ag-material="liquid"] body.theme-dark #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]),
+[data-ag-material="liquid"] body:not(.theme-light) .surface-composer-card,
+[data-ag-material="liquid"] body:not(.theme-light) #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]) {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.5)) 0%,
+    rgba(20, 24, 34, calc(var(--ag-liquid-opacity, 0.25) * 0.8)) 55%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.3)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.45)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.95)) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.2)) !important;
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.45),
+    0 6px 16px rgba(0, 0, 0, 0.2),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.85)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 40px) rgba(255, 255, 255, calc(var(--ag-liquid-inner-glow, 0.25) * 0.6)),
+    inset 0 -1.5px 0 0 rgba(0, 0, 0, 0.35) !important;
+  border-radius: var(--ag-glass-radius, 16px) !important;
+  overflow: hidden !important;
+}
+
+[data-ag-material="liquid"] body.theme-dark .surface-composer-card:hover,
+[data-ag-material="liquid"] body.theme-dark .surface-composer-card:focus-within,
+[data-ag-material="liquid"] body.theme-dark #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]):hover,
+[data-ag-material="liquid"] body.theme-dark #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]):focus-within,
+[data-ag-material="liquid"] body:not(.theme-light) .surface-composer-card:hover,
+[data-ag-material="liquid"] body:not(.theme-light) .surface-composer-card:focus-within,
+[data-ag-material="liquid"] body:not(.theme-light) #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]):hover,
+[data-ag-material="liquid"] body:not(.theme-light) #antigravity\.agentSidePanelInputBox > div:not([role="listbox"]):not([role="menu"]):focus-within {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.6)) 0%,
+    rgba(24, 28, 40, calc(var(--ag-liquid-opacity, 0.25) * 0.9)) 55%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.35)) 100%
+  ) !important;
+  border-top-color: rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 1.15)) !important;
+  box-shadow:
+    0 24px 54px rgba(0, 0, 0, 0.52),
+    0 8px 20px rgba(0, 0, 0, 0.25),
+    inset 0 2px 0 0 rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 45px) rgba(255, 255, 255, calc(var(--ag-liquid-inner-glow, 0.25) * 0.75)),
+    inset 0 -1.5px 0 0 rgba(0, 0, 0, 0.4) !important;
+}
+
+/* 11.5 回到底部向下箭头按钮优化（置于浮动输入栏正上方并赋予毛玻璃拟物化） */
+button[aria-label="Scroll to Bottom"],
+[data-main-content-body] button.rounded-full.absolute.bottom-4 {
+  bottom: 106px !important;
+  z-index: 35 !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.9) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06) !important;
+  transition: transform 0.2s ease, background-color 0.2s ease, opacity 0.2s ease, bottom 0.2s ease !important;
+}
+
+button[aria-label="Scroll to Bottom"]:hover,
+[data-main-content-body] button.rounded-full.absolute.bottom-4:hover {
+  background: rgba(255, 255, 255, 1) !important;
+  transform: translate(-50%, -2px) scale(1.05) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16) !important;
+}
+
+body.theme-dark button[aria-label="Scroll to Bottom"],
+body.theme-dark [data-main-content-body] button.rounded-full.absolute.bottom-4,
+body:not(.theme-light) button[aria-label="Scroll to Bottom"],
+body:not(.theme-light) [data-main-content-body] button.rounded-full.absolute.bottom-4 {
+  background: rgba(30, 34, 45, 0.88) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45) !important;
+  color: #f3f4f6 !important;
+}
+
+body.theme-dark button[aria-label="Scroll to Bottom"]:hover,
+body.theme-dark [data-main-content-body] button.rounded-full.absolute.bottom-4:hover,
+body:not(.theme-light) button[aria-label="Scroll to Bottom"]:hover,
+body:not(.theme-light) [data-main-content-body] button.rounded-full.absolute.bottom-4:hover {
+  background: rgba(38, 43, 56, 1) !important;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55) !important;
+}
+
+
+
+/* 11.6 后台任务与子智能体面板 (Running Items / Tasks Panel) 毛玻璃与高对比度适配
+   修复任务列表在暗色/动态壁纸下因缺少底板与背景导致隐形、对比度不足的问题 */
+[data-testid="running-items-panel"],
+#antigravity\.agentSidePanelInputBox > div:has(> [data-testid="running-items-panel"]),
+[data-testid="interaction-takeover-card"],
+[data-testid="side-question-panel"],
+.agy-takeover-frame {
+  pointer-events: auto !important;
+}
+
+/* 材质一：亚克力毛玻璃 (Acrylic Frosted Glass) - 浅色模式 */
+:root:not([data-ag-material="liquid"]) [data-testid="running-items-panel"],
+:root:not([data-ag-material="liquid"]) [data-testid="interaction-takeover-card"],
+:root:not([data-ag-material="liquid"]) [data-testid="side-question-panel"],
+[data-ag-material="frosted"] [data-testid="running-items-panel"],
+[data-ag-material="frosted"] [data-testid="interaction-takeover-card"],
+[data-ag-material="frosted"] [data-testid="side-question-panel"] {
+  background: rgba(255, 255, 255, calc(var(--ag-glass-opacity, 0.65) * 0.75)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.1), 0 2px 6px rgba(0, 0, 0, 0.04) !important;
+  border-radius: var(--ag-glass-radius, 16px) !important;
+  margin-bottom: 8px !important;
+  overflow: hidden !important;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+/* 材质一：亚克力毛玻璃 - 深色模式 */
+:root:not([data-ag-material="liquid"]) body.theme-dark [data-testid="running-items-panel"],
+:root:not([data-ag-material="liquid"]) body.theme-dark [data-testid="interaction-takeover-card"],
+:root:not([data-ag-material="liquid"]) body.theme-dark [data-testid="side-question-panel"],
+:root:not([data-ag-material="liquid"]) body:not(.theme-light) [data-testid="running-items-panel"],
+:root:not([data-ag-material="liquid"]) body:not(.theme-light) [data-testid="interaction-takeover-card"],
+:root:not([data-ag-material="liquid"]) body:not(.theme-light) [data-testid="side-question-panel"],
+[data-ag-material="frosted"] body.theme-dark [data-testid="running-items-panel"],
+[data-ag-material="frosted"] body.theme-dark [data-testid="interaction-takeover-card"],
+[data-ag-material="frosted"] body.theme-dark [data-testid="side-question-panel"],
+[data-ag-material="frosted"] body:not(.theme-light) [data-testid="running-items-panel"],
+[data-ag-material="frosted"] body:not(.theme-light) [data-testid="interaction-takeover-card"],
+[data-ag-material="frosted"] body:not(.theme-light) [data-testid="side-question-panel"] {
+  background: rgba(20, 24, 34, calc(var(--ag-glass-opacity, 0.65) * 0.85)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5) !important;
+  border-radius: var(--ag-glass-radius, 16px) !important;
+  margin-bottom: 8px !important;
+  overflow: hidden !important;
+}
+
+/* 材质二：苹果液态玻璃 (Apple Liquid Glass) - 浅色模式 */
+[data-ag-material="liquid"] [data-testid="running-items-panel"],
+[data-ag-material="liquid"] [data-testid="interaction-takeover-card"],
+[data-ag-material="liquid"] [data-testid="side-question-panel"] {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.8)) 0%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.4)) 50%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.7)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.85)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.4)) !important;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.12), inset 0 1.5px 0 0 rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)) !important;
+  border-radius: var(--ag-glass-radius, 16px) !important;
+  margin-bottom: 8px !important;
+  overflow: hidden !important;
+}
+
+/* 材质二：苹果液态玻璃 - 深色模式 */
+[data-ag-material="liquid"] body.theme-dark [data-testid="running-items-panel"],
+[data-ag-material="liquid"] body.theme-dark [data-testid="interaction-takeover-card"],
+[data-ag-material="liquid"] body.theme-dark [data-testid="side-question-panel"],
+[data-ag-material="liquid"] body:not(.theme-light) [data-testid="running-items-panel"],
+[data-ag-material="liquid"] body:not(.theme-light) [data-testid="interaction-takeover-card"],
+[data-ag-material="liquid"] body:not(.theme-light) [data-testid="side-question-panel"] {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.5)) 0%,
+    rgba(20, 24, 34, calc(var(--ag-liquid-opacity, 0.25) * 0.85)) 55%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.3)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.45)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.95)) !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5), inset 0 1.5px 0 0 rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.85)) !important;
+  border-radius: var(--ag-glass-radius, 16px) !important;
+  margin-bottom: 8px !important;
+  overflow: hidden !important;
+}
+
+/* 内部文字与按钮高对比度与清透质感强化 */
+[data-testid="running-items-panel"] [data-testid="running-items-panel-toggle"],
+[data-testid="running-items-panel"] button {
+  color: var(--foreground) !important;
+}
+
+[data-testid="running-items-panel"] span {
+  color: inherit !important;
+}
+
+[data-testid="running-items-panel"] .text-secondary-foreground,
+[data-testid="running-items-panel"] .text-muted-foreground {
+  color: var(--foreground) !important;
+  opacity: 0.9 !important;
+}
+
+.agy-takeover-card,
+.agy-takeover-frame {
+  background: transparent !important;
+  border: none !important;
+}
+
+
+
+/* ========================================================
+   11.6 输入栏浮动联想与命令菜单（/ 斜杠命令、@ 提及成员）材质同步
+   与输入框卡片完全同步：跟随毛玻璃/液态玻璃双材质、实时响应透明度与模糊度滑块
+   ======================================================== */
+
+/* 材质一：亚克力毛玻璃 (Acrylic Frosted Glass) - 浅色模式 */
+:root:not([data-ag-material="liquid"]) div[role="listbox"].absolute,
+[data-ag-material="frosted"] div[role="listbox"].absolute {
+  background: rgba(255, 255, 255, calc(var(--ag-glass-opacity, 0.65) * 0.55)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.8) !important;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.16), 0 4px 12px rgba(0, 0, 0, 0.06) !important;
+  border-radius: var(--ag-glass-radius, 16px) !important;
+  overflow: hidden !important;
+}
+
+/* 材质一：亚克力毛玻璃 (Acrylic Frosted Glass) - 深色模式 */
+:root:not([data-ag-material="liquid"]) body.theme-dark div[role="listbox"].absolute,
+:root:not([data-ag-material="liquid"]) body:not(.theme-light) div[role="listbox"].absolute,
+[data-ag-material="frosted"] body.theme-dark div[role="listbox"].absolute,
+[data-ag-material="frosted"] body:not(.theme-light) div[role="listbox"].absolute {
+  background: rgba(20, 24, 34, calc(var(--ag-glass-opacity, 0.65) * 0.75)) !important;
+  backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(var(--ag-glass-blur, 24px)) saturate(190%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45) !important;
+  border-radius: var(--ag-glass-radius, 16px) !important;
+  overflow: hidden !important;
+}
+
+/* 材质二：苹果液态玻璃 (Apple Liquid Glass) - 浅色模式 */
+[data-ag-material="liquid"] div[role="listbox"].absolute {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.75)) 0%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.35)) 50%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.35) * 0.65)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.85)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.4)) !important;
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.16),
+    0 6px 16px rgba(0, 0, 0, 0.08),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, var(--ag-liquid-specular, 0.75)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 40px) rgba(255, 255, 255, var(--ag-liquid-inner-glow, 0.25)),
+    inset 0 -1.5px 0 0 rgba(0, 0, 0, 0.1) !important;
+  border-radius: var(--ag-glass-radius, 16px) !important;
+  overflow: hidden !important;
+}
+
+/* 材质二：苹果液态玻璃 (Apple Liquid Glass) - 深色模式 */
+[data-ag-material="liquid"] body.theme-dark div[role="listbox"].absolute,
+[data-ag-material="liquid"] body:not(.theme-light) div[role="listbox"].absolute {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.5)) 0%,
+    rgba(20, 24, 34, calc(var(--ag-liquid-opacity, 0.25) * 0.8)) 55%,
+    rgba(255, 255, 255, calc(var(--ag-liquid-opacity, 0.25) * 0.3)) 100%
+  ) !important;
+  backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  -webkit-backdrop-filter: blur(var(--ag-liquid-blur, 8px)) saturate(var(--ag-liquid-saturate, 200%)) !important;
+  border: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.45)) !important;
+  border-top: 1.5px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.95)) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.2)) !important;
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.45),
+    0 6px 16px rgba(0, 0, 0, 0.2),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, calc(var(--ag-liquid-specular, 0.75) * 0.85)),
+    inset 0 0 calc(var(--ag-liquid-inner-glow, 0.25) * 40px) rgba(255, 255, 255, calc(var(--ag-liquid-inner-glow, 0.25) * 0.6)),
+    inset 0 -1.5px 0 0 rgba(0, 0, 0, 0.35) !important;
+  border-radius: var(--ag-glass-radius, 16px) !important;
+  overflow: hidden !important;
+}
+
+/* 内部选项高亮与悬浮透明过渡 */
+div[role="listbox"].absolute [role="option"] > div {
+  background: transparent !important;
+  border-radius: calc(var(--ag-glass-radius, 16px) - 4px) !important;
+  margin: 1px 4px !important;
+  transition: background-color 0.15s ease !important;
+}
+
+div[role="listbox"].absolute [role="option"][aria-selected="true"] > div,
+div[role="listbox"].absolute [role="option"]:hover > div,
+div[role="listbox"].absolute .bg-secondary {
+  background: rgba(0, 0, 0, 0.07) !important;
+}
+
+body.theme-dark div[role="listbox"].absolute [role="option"][aria-selected="true"] > div,
+body.theme-dark div[role="listbox"].absolute [role="option"]:hover > div,
+body.theme-dark div[role="listbox"].absolute .bg-secondary,
+body:not(.theme-light) div[role="listbox"].absolute [role="option"][aria-selected="true"] > div,
+body:not(.theme-light) div[role="listbox"].absolute [role="option"]:hover > div,
+body:not(.theme-light) div[role="listbox"].absolute .bg-secondary {
+  background: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* ========================================================
+   12. 底部动态/静态壁纸容器与渲染控制
+   ======================================================== */
+#ag-wallpaper-container {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: -99999 !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+  background: transparent !important;
+}
+
+#ag-wallpaper-img,
+#ag-wallpaper-video {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: var(--ag-wallpaper-fit, cover) !important;
+  filter: blur(var(--ag-wallpaper-blur, 0px)) brightness(var(--ag-wallpaper-brightness, 1)) !important;
+  transform: scale(1.05) !important;
+  transition: opacity 0.4s ease, filter 0.2s ease !important;
+}
+
+#ag-wallpaper-overlay {
+  position: absolute !important;
+  inset: 0 !important;
+  background: rgba(0, 0, 0, var(--ag-wallpaper-dim, 0.1)) !important;
+  pointer-events: none !important;
+  transition: background 0.2s ease !important;
+}
+
+
+
+/* ========================================================
+   13. Antigravity 2.29.0 兼容
+   2.29.0 起 .agy-sheet 自身绘制不透明白底 + 径向渐变（首页氛围光），
+   会整片盖住壁纸层与玻璃材质，表现为"右侧主体被多加了一层"。
+   仅在确实启用了壁纸时让出底色；未设壁纸时保留官方原有观感。
+   ======================================================== */
+html[data-ag-wallpaper="on"] .agy-sheet {
+  background: transparent !important;
+  background-image: none !important;
+}
+
+/* 2.29.0 给主容器内层加了 container-type: size，
+   会形成包含块（backdrop root），使其内部元素的 backdrop-filter 无法取到壁纸。
+   这里关掉尺寸包含，让玻璃材质重新能采样到壁纸。 */
+html[data-ag-wallpaper="on"] .agy-sheet > div.relative.flex.w-full.h-full {
+  container-type: normal !important;
+}
+
+/* ========================================================
+   14. Antigravity 2.31.0 兼容 (.agy-inset-shell 与内嵌卡片)
+   2.31.0 引入了 inset shell 架构：
+   1) .agy-inset-shell (bg-[var(--shell-canvas)]) 在全窗口铺了一层不透明底色，
+      完全遮住最底层的壁纸容器，使所有玻璃卡片只能采样到纯色底板；
+   2) [data-main-content-body] 与 [data-side-panel-body]（及分栏时的
+      [data-tiling-pane]、[data-testid="bottom-terminal-panel"]）各自自带
+      background-color: var(--background)、外边距和 0.5px 内嵌边框，导致出现
+      实色遮罩与"卡片套卡片"的双重圆角边框。
+   ======================================================== */
+html[data-ag-wallpaper="on"] .agy-shell .agy-inset-shell,
+html[data-ag-wallpaper="on"] .agy-inset-shell {
+  --shell-canvas: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+html[data-ag-wallpaper="on"] .agy-sheet[data-sheet-inset] [data-main-content-body],
+html[data-ag-wallpaper="on"] .agy-inset-shell [data-side-panel-body],
+html[data-ag-wallpaper="on"] [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane],
+html[data-ag-wallpaper="on"] [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane] > [data-pane-id]:not([data-has-browser-hole="true"]),
+html[data-ag-wallpaper="on"] [data-split-panes] .agy-sheet[data-sheet-inset] [data-main-content-body] > [data-testid="bottom-terminal-panel"] {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* 浮动卡片启用时去掉官方内嵌子卡片的边距、圆角和描边，避免与外层玻璃卡片嵌套双框 */
+body:not(.ag-floating-disabled) .agy-sheet[data-sheet-inset] [data-main-content-body],
+body:not(.ag-floating-disabled) .agy-inset-shell [data-side-panel-body] {
+  margin: 0 !important;
+  border-radius: 0 !important;
+}
+
+body:not(.ag-floating-disabled) .agy-sheet[data-sheet-inset] [data-main-content-body]::before,
+body:not(.ag-floating-disabled) .agy-sheet[data-sheet-inset] [data-main-content-body]::after,
+body:not(.ag-floating-disabled) .agy-inset-shell [data-side-panel-body]::before,
+body:not(.ag-floating-disabled) .agy-inset-shell [data-side-panel-body]::after,
+body:not(.ag-floating-disabled) [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane]::before,
+body:not(.ag-floating-disabled) [data-split-panes] .agy-sheet[data-sheet-inset] [data-tiling-pane]::after {
+  display: none !important;
+  content: none !important;
+}

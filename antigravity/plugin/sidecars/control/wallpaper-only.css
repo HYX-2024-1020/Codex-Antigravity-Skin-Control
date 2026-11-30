@@ -1,0 +1,138 @@
+html[data-ag-wallpaper="on"],
+html[data-ag-wallpaper="on"] body,
+html[data-ag-wallpaper="on"] #root,
+html[data-ag-wallpaper="on"] .agy-shell,
+html[data-ag-wallpaper="on"] .agy-sheet,
+html[data-ag-wallpaper="on"] .agy-inset-shell,
+html[data-ag-wallpaper="on"] [data-main-content-body],
+html[data-ag-wallpaper="on"] [data-tiling-pane] > [data-pane-id]:not([data-has-browser-hole="true"]) {
+  background: transparent !important;
+}
+
+html[data-ag-wallpaper="on"] [data-side-panel-body],
+html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"] {
+  background-color: color-mix(in srgb, var(--background) 72%, transparent) !important;
+}
+
+/* DSH wallpaper appearance */
+html[data-ag-wallpaper="on"] {
+  --ag-dsh-accent: #67DCE7;
+  --ag-dsh-tint: #0d1524;
+  --ag-dsh-border-color: rgb(255 255 255 / var(--ag-dsh-border, 35%));
+  --ag-dsh-frost: 9px;
+  --ag-dsh-glass: color-mix(in srgb, var(--ag-dsh-tint) var(--ag-dsh-sidebar-opacity, 28.56%), transparent);
+  --ag-dsh-composer-glass: rgb(255 255 255 / var(--ag-dsh-composer-opacity, 19%));
+  --primary: var(--ag-dsh-accent) !important;
+  --primary-foreground: #0d1524 !important;
+  --border: var(--ag-dsh-border-color);
+  --ring: var(--ag-dsh-accent);
+}
+
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] .bg-sidebar:has([data-testid="sidebar-navigation-items"]),
+html[data-ag-wallpaper="on"] [data-side-panel-body] {
+  background-color: var(--ag-dsh-glass) !important;
+  backdrop-filter: blur(var(--ag-dsh-sidebar-frost, var(--ag-dsh-frost)));
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] .bg-sidebar:has([data-testid="sidebar-navigation-items"]) {
+  border-radius: 0 var(--ag-dsh-left-radius, 20px) var(--ag-dsh-left-radius, 20px) 0;
+  box-shadow: inset -1px 0 var(--ag-dsh-border-color);
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] .bg-sidebar:has([data-testid="sidebar-navigation-items"]) .bg-sidebar {
+  background-color: transparent !important;
+}
+html[data-ag-wallpaper="on"] [data-side-panel-body] {
+  border-radius: var(--ag-dsh-right-radius, 20px) 0 0 var(--ag-dsh-right-radius, 20px);
+  box-shadow: inset 1px 0 var(--ag-dsh-border-color);
+}
+
+html[data-ag-wallpaper="on"] [data-testid="agent-input-box"] .surface-composer {
+  background: var(--ag-dsh-composer-glass) !important;
+  backdrop-filter: blur(var(--ag-dsh-frost));
+  box-shadow: inset 0 0 0 1px var(--ag-dsh-border-color);
+}
+html[data-ag-wallpaper="on"] [data-testid="agent-input-box"] .surface-composer-card {
+  background: transparent !important;
+  backdrop-filter: none;
+}
+html[data-ag-wallpaper="on"] [data-testid="agent-input-box"] [contenteditable][data-placeholder]::before,
+html[data-ag-wallpaper="on"] [data-testid="agent-input-box"] [data-placeholder].is-empty::before,
+html[data-ag-wallpaper="on"] [data-main-content-body] a[href]:not([role="button"]) {
+  color: var(--ag-dsh-accent);
+}
+
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] [data-testid="conversation-list-sidebar"] {
+  background-color: transparent !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] [data-testid="section-header"] h2,
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] [data-testid="project-header"] svg {
+  color: var(--ag-dsh-accent);
+}
+html[data-ag-wallpaper="on"] :is(#ag-wallpaper-video, #ag-wallpaper-img) {
+  transform: none !important;
+}
+
+/* Glass title bar */
+html[data-ag-wallpaper="on"] .agy-shell > .bg-sidebar:has([data-testid="title-menu-bar"]) {
+  position: relative;
+  background-color: var(--ag-dsh-glass) !important;
+  backdrop-filter: blur(var(--ag-dsh-frost));
+  box-shadow: inset 0 -1px var(--ag-dsh-border-color);
+}
+html[data-ag-wallpaper="on"] .agy-shell > .bg-sidebar:has([data-testid="title-menu-bar"]):has([data-testid="title-menu-bar-option"]) {
+  z-index: 51;
+}
+html[data-ag-wallpaper="on"] [data-testid="title-menu-bar"] {
+  background-color: transparent !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="title-menu-bar-item"] {
+  color: #f0f4ff;
+}
+
+/* Chat scroll fade over wallpaper */
+html[data-ag-wallpaper="on"] .relative:has([data-testid="autoscroll-viewport"]) > .absolute.bottom-0.pointer-events-none.left-4[style*="linear-gradient"] {
+  background: none !important;
+}
+
+
+/* Keep the chat lane transparent when the embedded browser is open. */
+html[data-ag-wallpaper="on"] [data-has-browser-hole="true"] .browser-hole-opaque:has([data-testid="conversation-view"]),
+html[data-ag-wallpaper="on"] [data-has-browser-hole="true"] [data-tiling-pane][data-pane-id]:has([data-testid="conversation-view"]) {
+  background: transparent !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="conversation-view"] {
+  background-color: transparent !important;
+  --foreground: var(--ag-dsh-chat-color, #fff);
+}
+/* The viewport mask creates a separate backdrop root and hides the wallpaper from bubbles. */
+html[data-ag-wallpaper="on"] [data-testid="autoscroll-viewport"]:has([data-testid="user-message-bubble"]) {
+  mask-image: none !important;
+  isolation: auto;
+}
+html[data-ag-wallpaper="on"] [data-testid="user-message-bubble"] {
+  background-color: color-mix(in srgb, var(--ag-dsh-tint) var(--ag-dsh-chat-opacity, 19%), transparent) !important;
+  backdrop-filter: blur(var(--ag-dsh-frost));
+  box-shadow: inset 0 0 0 1px var(--ag-dsh-border-color);
+}
+
+html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"] [aria-current="page"] {
+  background-color: color-mix(in srgb, var(--ag-dsh-accent) 13%, var(--ag-dsh-glass)) !important;
+}
+
+html[data-ag-wallpaper="on"] .agy-shell div:has(> button[data-testid="toggle-aux-sidebar"]) {
+  background-color: transparent !important;
+}
+
+/* Compact conversation composer. Keep the editor content-driven for multiline drafts. */
+[data-testid="agent-input-box"] .surface-composer-card {
+  padding-block: 1px;
+}
+[data-testid="agent-input-box"] .surface-composer-card [contenteditable="true"][role="combobox"] {
+  padding-block: 3px;
+  line-height: 22px;
+}
+[data-testid="agent-input-box"] .agy-composer-footer {
+  padding-block: 0;
+}
+[data-testid="agent-input-box"] .agy-composer-footer button {
+  height: 26px;
+}
