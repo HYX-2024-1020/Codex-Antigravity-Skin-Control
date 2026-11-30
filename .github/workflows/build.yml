@@ -1,0 +1,53 @@
+name: Build packages
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: codex/global.json
+      - name: Build and package Windows x64
+        shell: pwsh
+        run: |
+          $version = (Get-Content antigravity/plugin/plugin.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match v$version."
+          }
+          ./codex/tools/build.ps1 -SkipInstaller
+          ./distribution/package-win.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skin-control-windows-x64
+          path: dist/windows/
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and package macOS Universal
+        shell: bash
+        run: |
+          version="$(plutil -extract version raw antigravity/plugin/plugin.json)"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match v$version."
+            exit 1
+          fi
+          bash macos/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skin-control-macos-universal
+          path: dist/macos/
+          if-no-files-found: error

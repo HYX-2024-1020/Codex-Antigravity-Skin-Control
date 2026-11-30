@@ -15,7 +15,10 @@ const CDP_PORT = Number(process.env.ANTIGRAVITY_CDP_PORT || 39888);
 const CONFIG_DIR = join(os.homedir(), ".gemini/config/wallpaper-engine-control");
 const CONFIG_FILE = join(CONFIG_DIR, "theme-config.json");
 const CSS_FILE = join(CONFIG_DIR, "custom.css");
-const DEFAULT_CSS_FILE = join(__dirname, "wallpaper-only.css");
+const BUNDLED_CSS_NAME = "wallpaper-only.css";
+const DEFAULT_CSS_FILE = join(__dirname, BUNDLED_CSS_NAME);
+const BUNDLED_CSS_SOURCE = `${BUNDLED_CSS_NAME} (bundled)`;
+const PLUGIN_VERSION = JSON.parse(await readFile(join(__dirname, "../../plugin.json"), "utf8")).version;
 const SIDECAR_INFO_FILE = join(CONFIG_DIR, "sidecar-info.json");
 const isMac = process.platform === "darwin";
 const IMPORT_ROOT = join(CONFIG_DIR, "imported-wallpapers");
@@ -77,7 +80,7 @@ async function resolveEffectiveCSS() {
     try {
       baseCSS = await readFile(DEFAULT_CSS_FILE, "utf8");
     } catch (e) {
-      console.warn("[Sidecar] Error reading bundled theme.default.css:", e);
+      console.warn(`[Sidecar] Error reading bundled ${BUNDLED_CSS_NAME}:`, e);
     }
   }
 
@@ -105,23 +108,23 @@ async function resolveEffectiveCSS() {
   if (!userCSS && !baseCSS) {
     css = ""; source = "none"; mode = "empty";
   } else if (!userCSS) {
-    css = baseCSS; source = "theme.default.css (bundled)"; mode = "bundled";
+    css = baseCSS; source = BUNDLED_CSS_SOURCE; mode = "bundled";
   } else if (!baseCSS) {
     css = userCSS; source = "custom.css"; mode = "custom-only";
   } else if (nu === nb) {
-    css = baseCSS; source = "theme.default.css (bundled)"; mode = "identical";
+    css = baseCSS; source = BUNDLED_CSS_SOURCE; mode = "identical";
   } else if (nb.startsWith(nu)) {
     // custom.css 只是随包样式的旧副本（纯前缀 / CRLF 差异）→ 视为未自定义
-    css = baseCSS; source = "theme.default.css (bundled)"; mode = "stale-copy";
+    css = baseCSS; source = BUNDLED_CSS_SOURCE; mode = "stale-copy";
     console.log("[Sidecar] custom.css 是随包样式的旧副本，改用新版内置样式");
   } else if (lineSimilarity(nu, nb) >= 0.9) {
     // 随包样式改了若干行（例如修正选择器）也会让"前缀"判断失效，
     // 用行级相似度兜住：仍认为是旧副本，避免把两份样式叠加注入
-    css = baseCSS; source = "theme.default.css (bundled)"; mode = "stale-copy-similar";
+    css = baseCSS; source = BUNDLED_CSS_SOURCE; mode = "stale-copy-similar";
     console.log("[Sidecar] custom.css 与随包样式高度重合（旧副本），改用新版内置样式");
   } else {
     css = baseCSS + "\n\n/* ===================== user custom.css overrides ===================== */\n" + userCSS;
-    source = "theme.default.css + custom.css"; mode = "stacked";
+    source = `${BUNDLED_CSS_NAME} + custom.css`; mode = "stacked";
   }
 
   return {
@@ -1512,9 +1515,10 @@ const server = createServer(async (req, res) => {
   if (url.pathname === "/api/audit" && req.method === "GET") {
     try {
       const cdpOk = await cdp.connect();
+      const version = { plugin: PLUGIN_VERSION, cdpPort: cdp.port, sidecarPort: PORT };
       if (!cdpOk) {
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: false, error: `无法连接宿主 CDP 端口 ${cdp.port}`, css: await effectiveCSSSource() }));
+        res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify({ ok: false, error: `无法连接宿主 CDP 端口 ${cdp.port}`, css: await effectiveCSSSource(), version }));
         return;
       }
       const audit = await cdp.evaluate(hostDomAudit);
@@ -1524,7 +1528,7 @@ const server = createServer(async (req, res) => {
         ok: true,
         host: { title: audit.hostTitle, ua: audit.userAgent },
         css,
-        version: { plugin: "1.0.0", cdpPort: cdp.port, sidecarPort: PORT },
+        version,
         audit
       }));
     } catch (err) {

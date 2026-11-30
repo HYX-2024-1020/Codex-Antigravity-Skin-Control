@@ -4,7 +4,7 @@
 
 ## macOS
 
-从 [macOS 下载页](https://github.com/HYX-2024-1020/Codex-Antigravity-Skin-Control/releases/tag/v1.4.0) 下载对应 ZIP 和 `SHA256SUMS-macos.txt`。
+从 [Releases](https://github.com/HYX-2024-1020/Codex-Antigravity-Skin-Control/releases) 中最近一版包含 macOS ZIP 的发布下载对应 ZIP 和 `SHA256SUMS-macos.txt`。
 
 macOS 版需要 macOS 13 或更新版本、Node.js 22 或更新版本和对应的桌面客户端。两个安装包均含 Apple 芯片与 Intel 原生程序，宿主客户端的系统要求另计。解压后将皮肤控制台拖到「应用程序」，打开一次完成后台服务的设置。
 
@@ -23,12 +23,14 @@ macOS 版需要 macOS 13 或更新版本、Node.js 22 或更新版本和对应�
 
 ## Windows 下载与安装
 
-从 [下载页](https://github.com/HYX-2024-1020/Codex-Antigravity-Skin-Control/releases/tag/v1.4.1) 下载对应 ZIP，**完整解压后双击 Install.cmd**。安装器会在桌面创建快捷方式。如果已有同名插件、程序或快捷方式，请先备份并移开旧版本。下载页附有 SHA256SUMS.txt。
+从 [Releases](https://github.com/HYX-2024-1020/Codex-Antigravity-Skin-Control/releases) 中最近一版包含 Windows ZIP 的发布下载对应 ZIP 和 `SHA256SUMS.txt`，**完整解压后双击 Install.cmd**。安装器会在桌面创建快捷方式。
 
 | 下载 | 需要的环境 | 第一次打开 |
 | --- | --- | --- |
-| CodexSkin-win-x64.zip | Windows x64、Codex 桌面客户端；包内含 .NET 桌面运行时 | 打开 Codex，双击「Codex皮肤控制台」，在壁纸库选择素材，点「应用壁纸」。关闭控制台后，皮肤在后台继续运行。 |
-| AntigravitySkin-win-x64.zip | Windows x64、支持本地 sidecar 插件的 Antigravity 桌面客户端、PATH 中的 Node.js 22+ | 完全退出并重开 Antigravity，启用 Theme & Wallpaper Control Center。打开「反重力皮肤控制台」，首次在「设置与连接」启用增强控制，再从壁纸库选择并应用壁纸。 |
+| CodexSkin-win-x64.zip | Windows x64、Codex 桌面客户端；包内含 .NET 桌面运行时 | 打开 Codex，双击「Codex 皮肤控制台」，在壁纸库选择素材，点「应用壁纸」。关闭控制台后，皮肤在后台继续运行。 |
+| AntigravitySkin-win-x64.zip | Windows x64、支持本地 sidecar 插件的 Antigravity 桌面客户端、PATH 中的 Node.js 22+ | 完全退出并重开 Antigravity，启用 Theme & Wallpaper Control Center。打开「Antigravity 皮肤控制台」，首次在「设置与连接」启用增强控制，再从壁纸库选择并应用壁纸。 |
+
+使用 v1.4.2 起的 ZIP 升级时，先完全退出旧版控制台与皮肤后台。升级 Antigravity 版还需退出 Antigravity。运行 `Install.cmd`，按提示输入 `Y`，安装器会刷新桌面快捷方式、保留个人设置，并显示旧程序和插件的备份路径。使用 v1.4.1 或更早的 ZIP 重装时，请先备份并移开旧程序、插件和桌面快捷方式。
 
 **Codex** 支持本地图片、视频、Wallpaper Engine 素材库、遮罩和对话气泡毛玻璃。在「设置与连接」可以暂停皮肤、恢复原样或管理壁纸库。部分场景需要提取或生成离线视频，支持情况取决于素材。
 
@@ -44,10 +46,25 @@ macOS 版需要 macOS 13 或更新版本、Node.js 22 或更新版本和对应�
 
     [Environment]::SetEnvironmentVariable('WALLPAPER_ENGINE_WORKSHOP', 'D:\SteamLibrary\steamapps\workshop\content\431960', 'User')
 
+## Windows 构建
+
+安装好 [Codex 构建依赖](codex/docs/BUILD.md)后，从仓库根目录用 PowerShell 7 执行：
+
+```powershell
+./codex/tools/build.ps1 -SkipInstaller
+./distribution/package-win.ps1
+```
+
+两个 ZIP 和 `SHA256SUMS.txt` 写入 `dist/windows/`。只构建 Antigravity 版可运行 `./distribution/package-win.ps1 -AntigravityOnly`，使用 Windows x64 自带的 .NET Framework 编译器，校验文件为 `SHA256SUMS-antigravity.txt`。PR 的 GitHub Actions 产物也包含两平台的 ZIP 和校验文件。
+
+## 版本
+
+从 v1.4.2 起，Codex Windows 程序、Antigravity 启动器与插件、macOS 应用均使用 [plugin.json](antigravity/plugin/plugin.json) 中的 `version`。GitHub Actions 在 tag 构建时校验版本，Windows ZIP 根目录包含 `VERSION.txt`。历史版本见[更新记录](CHANGELOG.md)。旧版 Windows v1.4.1 中，Codex 程序版本为 1.1.4，Antigravity 插件版本为 1.0.0。
+
 ## 源码与许可
 
 - codex/ 基于 [PascalePaF/ChatGPT-Skin-Studio](https://github.com/PascalePaF/ChatGPT-Skin-Studio)（1.1.4，提交 af8c5b72b746ffb98062008b8502c382fa6a1a2e），包含本分支的管理器和原生渲染器源码。构建入口为 codex/tools/build.ps1，依赖见 codex/docs/BUILD.md。
 - antigravity/plugin/ 基于 [Wandering233/antigravity-theme-control-center](https://github.com/Wandering233/antigravity-theme-control-center)，保留原作者 MIT 许可。antigravity/launcher/ 包含桌面启动器及图标。distribution/ 包含两款工具的安装脚本。
 - 运行时和第三方许可随包分发。第三方桌宠单独安装。两款工具独立于宿主厂商；宿主升级后的兼容性需要重新验证。
 
-卸载 Codex 版时先在控制台恢复原样并关闭它，卸载反重力版时先完全退出 Antigravity，再移除对应桌面快捷方式和本次安装的目录。程序位于 %LOCALAPPDATA%/Programs 下的 ChatGptSkinStudio 或 AntigravitySkinPanel；反重力插件位于 ~/.gemini/config/plugins/theme-control-center。个人设置分别位于 %LOCALAPPDATA%/ChatGptSkinStudio 和 ~/.gemini/config/wallpaper-engine-control，可单独备份。
+卸载 Codex 版时先恢复原样，关闭登录时启动，再退出控制台。卸载 Antigravity 版时先关闭增强控制，再完全退出 Antigravity。随后移除对应桌面快捷方式和程序目录。程序位于 `%LOCALAPPDATA%/Programs` 下的 `ChatGptSkinStudio` 或 `AntigravitySkinPanel`，Antigravity 插件目录 `~/.gemini/config/plugins/theme-control-center` 也可移除。保留 `%LOCALAPPDATA%/ChatGptSkinStudio` 或 `~/.gemini/config/wallpaper-engine-control` 可在重装时继续使用原有设置。

@@ -2,9 +2,9 @@
 
 Windows 本地皮肤管理器，为 ChatGPT / Codex 桌面窗口提供图片、视频背景与启动过渡。
 
-**当前公开版本：V1.1.4 预览版。** 项目采用窗口画面合成，没有官方插件接口；不同客户端版本、灰阶图片和特殊面板可能存在显示差异，请先阅读[已知问题](docs/KNOWN_ISSUES.md)。
+项目采用窗口画面合成。不同客户端版本、灰阶图片和特殊面板可能存在显示差异，请先阅读[已知问题](docs/KNOWN_ISSUES.md)。
 
-[下载 Windows x64 安装包](https://github.com/PascalePaF/ChatGPT-Skin-Studio/releases/download/v1.1.4/ChatGptSkinStudio-1.1.4-Windows-x64-Setup.exe) · [版本与校验文件](https://github.com/PascalePaF/ChatGPT-Skin-Studio/releases/tag/v1.1.4) · [使用说明](使用说明.txt) · [从源码构建](docs/BUILD.md)
+[下载 Windows x64 ZIP](https://github.com/HYX-2024-1020/Codex-Antigravity-Skin-Control/releases) · [使用说明](使用说明.txt) · [从源码构建](docs/BUILD.md)
 
 ## 功能
 
@@ -19,7 +19,7 @@ Windows 本地皮肤管理器，为 ChatGPT / Codex 桌面窗口提供图片、�
 
 ## 安装与开始
 
-1. 从 [Releases](https://github.com/PascalePaF/ChatGPT-Skin-Studio/releases) 下载 Windows x64 安装包。安装包自带 .NET 运行时。
+1. 从 [Releases](https://github.com/HYX-2024-1020/Codex-Antigravity-Skin-Control/releases) 下载 `CodexSkin-win-x64.zip`，完整解压后双击 `Install.cmd`。安装包自带 .NET 运行时。
 2. 从原来的官方入口打开 ChatGPT / Codex 桌面客户端，再运行 Skin Studio。
 3. 在壁纸库选择素材，展开预览，点击“应用全局皮肤”。普通预览与应用不会切换 Windows 桌面壁纸。
 4. 使用“暂停皮肤”暂时停止，或“恢复原样”停止并取消自动恢复。关闭管理器会回收其所属后台；“收起到托盘”会继续运行。
@@ -38,19 +38,20 @@ Windows 本地皮肤管理器，为 ChatGPT / Codex 桌面窗口提供图片、�
 
 WPF / .NET 8 管理器，C++17 原生渲染器；使用 Windows Graphics Capture、D3D11、DirectComposition、WIC 和 Media Foundation。
 
-构建环境：PowerShell 7、.NET SDK 8.0.414、Visual Studio C++ 桌面工具、包含 C++/WinRT 的 Windows SDK；安装包另需 Inno Setup 6。
+构建环境：PowerShell 7、.NET SDK 8.0.414、Visual Studio C++ 桌面工具、包含 C++/WinRT 的 Windows SDK。
 
 ```powershell
-pwsh -File ./tools/build.ps1
+pwsh -File ./tools/build.ps1 -SkipInstaller
+pwsh -File ../distribution/package-win.ps1
 ```
 
-输出安装包位于 dist。仅发布可运行目录可加 `-SkipInstaller`。详细依赖与检查命令见[构建说明](docs/BUILD.md)。
+ZIP 和校验文件位于仓库根目录的 `dist/windows/`。详细依赖、可选的 Inno Setup 构建方式与检查命令见[构建说明](docs/BUILD.md)。
 
 ## 反馈与参与
 
-请在 [Issues](https://github.com/PascalePaF/ChatGPT-Skin-Studio/issues) 描述系统和客户端版本、图片/视频/场景类型、显示模式、复现步骤。分享截图或日志前请遮盖聊天内容、个人路径和账号信息。不需要上传第三方完整壁纸包来报告普通显示问题。
+请在 [Issues](https://github.com/HYX-2024-1020/Codex-Antigravity-Skin-Control/issues/new/choose) 描述系统和客户端版本、图片/视频/场景类型、显示模式、复现步骤。分享截图或日志前请遮盖聊天内容、个人路径和账号信息。不需要上传第三方完整壁纸包来报告普通显示问题。
 
-已知限制与未完成验收项见[已知问题](docs/KNOWN_ISSUES.md)，公开版本变化见[更新记录](CHANGELOG.md)，参考资料见[调研与架构](docs/RESEARCH.md)。
+已知限制与未完成验收项见[已知问题](docs/KNOWN_ISSUES.md)，本仓库的版本变化见[更新记录](https://github.com/HYX-2024-1020/Codex-Antigravity-Skin-Control/blob/main/CHANGELOG.md)，参考资料见[调研与架构](docs/RESEARCH.md)。
 
 ## 许可
 
