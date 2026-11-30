@@ -14,8 +14,8 @@ jobs:
   windows:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: codex/global.json
       - name: Build and package Windows x64
@@ -27,16 +27,17 @@ jobs:
           }
           ./codex/tools/build.ps1 -SkipInstaller
           ./distribution/package-win.ps1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: skin-control-windows-x64
           path: dist/windows/
+          compression-level: 0
           if-no-files-found: error
 
   macos:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Build and package macOS Universal
         shell: bash
         run: |
@@ -46,8 +47,9 @@ jobs:
             exit 1
           fi
           bash macos/build.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: skin-control-macos-universal
           path: dist/macos/
+          compression-level: 0
           if-no-files-found: error
