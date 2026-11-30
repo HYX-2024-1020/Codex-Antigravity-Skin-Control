@@ -1,7 +1,7 @@
-ChatGPT Skin Studio V1.1.4
+﻿Codex 皮肤控制台（Windows）
 
 【安装与开始】
-运行 Windows x64 安装包。软件自带 .NET 运行时，不需要 Node.js、开发工具或 API Key。
+完整解压 CodexSkin-win-x64.zip，再双击 Install.cmd。若已安装旧版，先退出控制台及后台，再按新版安装器的提示确认升级。软件自带 .NET 运行时，不需要 Node.js、开发工具或 API Key。
 从原来的官方入口打开 ChatGPT 桌面端，再打开 Skin Studio。无需关闭当前任务、修改官方安装包、开启调试端口或改用专用入口。
 
 【界面与图标】
@@ -69,4 +69,4 @@ Wallpaper 项目直接引用原资源；移动或退订后须重新识别或导�
 【数据与卸载】
 本地数据：%LOCALAPPDATA%\ChatGptSkinStudio
 普通运行不保存聊天截图；开发诊断的显式截图操作例外。无云端上传。
-从 Windows“已安装的应用”卸载。卸载回收管理器登录启动项，保留本地素材和设置便于重装；原壁纸、Wallpaper Engine 和官方客户端保留。
+卸载前先点“恢复原样”，关闭管理器的登录启动选项，再完全退出控制台及后台。删除 %LOCALAPPDATA%\Programs\ChatGptSkinStudio 和桌面上的“Codex 皮肤控制台”快捷方式。个人设置及管理器保存的素材位于 %LOCALAPPDATA%\ChatGptSkinStudio，保留后可在重装时继续使用。

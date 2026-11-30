@@ -1,7 +1,7 @@
 {
   "name": "theme-control-center",
   "displayName": "Theme & Wallpaper Control Center",
-  "version": "1.0.0",
+  "version": "1.4.2",
   "description": "Visual Control Center for Antigravity: toggle floating card layout, tune glassmorphism opacity, blur, and gutters, and customize background wallpapers with static images or dynamic videos.",
   "logo": "assets/logo.svg",
   "author": "Wandering233",

@@ -12,9 +12,7 @@
     <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
     <AssemblyName>ChatGptSkinStudio</AssemblyName>
     <RootNamespace>ChatGptSkinStudio</RootNamespace>
-    <Version>1.1.4</Version>
-    <AssemblyVersion>1.1.4.0</AssemblyVersion>
-    <FileVersion>1.1.4.0</FileVersion>
+    <Version>$([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../../antigravity/plugin/plugin.json')), '(?s)^.*?&quot;version&quot;\s*:\s*&quot;([0-9]+\.[0-9]+\.[0-9]+)&quot;.*$', '$1'))</Version>
     <Product>ChatGPT Skin Studio</Product>
     <Company>Skin Studio</Company>
     <Description>Local startup animation and wallpaper companion for ChatGPT Desktop</Description>

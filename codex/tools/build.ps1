@@ -1,13 +1,18 @@
 param([switch]$SkipInstaller, [string]$PublishDirectory)
 $ErrorActionPreference = 'Stop'
 $root = [System.IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
-& (Join-Path $PSScriptRoot 'build-icon.ps1')
+$version = (Get-Content -LiteralPath (Join-Path $root '..\antigravity\plugin\plugin.json') -Raw | ConvertFrom-Json).version
 & (Join-Path $PSScriptRoot 'build-native.ps1')
 $project = Join-Path $root 'src\ChatGptSkinStudio\ChatGptSkinStudio.csproj'
 $publish = if ($PublishDirectory) { [IO.Path]::GetFullPath($PublishDirectory) } else { Join-Path $root 'build\publish\win-x64' }
 if (-not $publish.StartsWith((Join-Path $root 'build') + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Publish directory must stay under the project build directory.' }
-& dotnet publish $project -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:DebugType=None -p:DebugSymbols=false "-p:PathMap=$root=/_/src" -o $publish --nologo
-if ($LASTEXITCODE -ne 0) { throw 'Windows 发布失败。' }
+Push-Location -LiteralPath $root
+try {
+    & dotnet publish $project -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:DebugType=None -p:DebugSymbols=false "-p:PathMap=$root=/_/src" -o $publish --nologo
+    if ($LASTEXITCODE -ne 0) { throw 'Windows 发布失败。' }
+} finally {
+    Pop-Location
+}
 foreach ($name in @('README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'CHANGELOG.md', '使用说明.txt')) {
     Copy-Item -LiteralPath (Join-Path $root $name) -Destination (Join-Path $publish $name) -Force
 }
@@ -48,9 +53,9 @@ $signature = Get-AuthenticodeSignature -LiteralPath $compiler
 if ($signature.Status -ne 'Valid') { throw '安装包编译器的签名未通过校验。' }
 $dist = Join-Path $root 'dist'
 [System.IO.Directory]::CreateDirectory($dist) | Out-Null
-& $compiler /Q "/DPublishDir=$publish" "/DOutputDir=$dist" (Join-Path $root 'installer\setup.iss')
+& $compiler /Q "/DPublishDir=$publish" "/DOutputDir=$dist" "/DAppVersion=$version" (Join-Path $root 'installer\setup.iss')
 if ($LASTEXITCODE -ne 0) { throw '安装包生成失败。' }
-$installer = Join-Path $dist 'ChatGptSkinStudio-1.1.4-Windows-x64-Setup.exe'
+$installer = Join-Path $dist "ChatGptSkinStudio-$version-Windows-x64-Setup.exe"
 $hash = Get-FileHash -LiteralPath $installer -Algorithm SHA256
 [System.IO.File]::WriteAllText((Join-Path $dist 'SHA256SUMS.txt'), $hash.Hash.ToLowerInvariant() + '  ' + [System.IO.Path]::GetFileName($installer) + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
 Write-Output $installer

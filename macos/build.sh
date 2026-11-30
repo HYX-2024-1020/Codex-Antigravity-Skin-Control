@@ -7,7 +7,7 @@ mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 stage="$(mktemp -d "$out/.skin-build.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
-version="1.4.0"
+version="$(plutil -extract version raw "$root/antigravity/plugin/plugin.json")"
 macos_target="13.0"
 
 for arch in arm64 x86_64; do
@@ -47,7 +47,7 @@ build_app() {
     <key>CFBundleIdentifier</key><string>$bundle_id</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$version</string>
-    <key>CFBundleVersion</key><string>6</string>
+    <key>CFBundleVersion</key><string>$version</string>
     <key>LSMinimumSystemVersion</key><string>$macos_target</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>

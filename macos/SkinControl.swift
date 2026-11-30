@@ -571,7 +571,7 @@ final class SkinControl: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let plugin = configDirectory.appendingPathComponent("plugins/theme-control-center")
         let bundled = resources.appendingPathComponent("plugin")
         guard fileManager.fileExists(atPath: plugin.appendingPathComponent(".skin-control-macos").path) else { return }
-        let files = ["sidecars/control/server.mjs", "sidecars/control/wallpaper-only.css"]
+        let files = ["plugin.json", "sidecars/control/server.mjs", "sidecars/control/index.html", "sidecars/control/wallpaper-only.css"]
         if files.contains(where: { relativePath in
             (try? Data(contentsOf: plugin.appendingPathComponent(relativePath))) !=
                 (try? Data(contentsOf: bundled.appendingPathComponent(relativePath)))

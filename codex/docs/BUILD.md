@@ -6,21 +6,22 @@
 - .NET SDK 8.0.414（global.json 使用 latestPatch；运行时版本由项目文件固定）。
 - Visual Studio 2022 / Build Tools 的“使用 C++ 的桌面开发”组件。
 - 含 C++/WinRT 与 fxc.exe 的 Windows SDK。
-- 生成安装包需要 Inno Setup 6；仅生成可运行目录时可跳过。
+- 可选的单文件 Setup.exe 需要 Inno Setup 6。Releases 使用 ZIP。
 
 脚本通过 vswhere 或 VCToolsInstallDir 自动寻找 MSVC，通过系统安装位置寻找 Windows SDK。Inno 编译器支持当前用户安装、Program Files 安装或 PATH。
 
 ## 构建
 
-在仓库根目录执行：
+在 `codex/` 目录执行：
 
 ```powershell
-pwsh -File ./tools/build.ps1
-# 或只生成自包含程序
 pwsh -File ./tools/build.ps1 -SkipInstaller
+pwsh -File ../distribution/package-win.ps1
 ```
 
-发布目录默认是 build/publish/win-x64，安装包和 SHA256SUMS.txt 在 dist。可用 -PublishDirectory 指定仓库 build 内的独立输出目录。发布时不包含调试符号，并将源码路径映射为通用路径。
+自包含程序默认输出到 `codex/build/publish/win-x64`。打包脚本从该目录生成 ZIP，并将它们与 `SHA256SUMS.txt` 写到仓库根目录的 `dist/windows/`。如需自定义发布目录，请在两个脚本中传入相同的 `-PublishDirectory`。发布目录必须位于 `codex/build/` 内。发布时不包含调试符号，并将源码路径映射为通用路径。
+
+如需另外生成 Setup.exe，可运行 `pwsh -File ./tools/build.ps1`。产物和独立校验文件位于 `codex/dist/`。
 
 原生编译会检查 VS、PS、Frost 三个着色器入口并将警告视为错误。脚本不安装程序、不更改桌面壁纸、不提交或推送代码。
 

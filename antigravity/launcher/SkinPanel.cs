@@ -8,7 +8,7 @@ using System.Windows.Forms;
 using System.Collections.Generic;
 
 class SkinPanel {
-    const string Title = "反重力皮肤控制台";
+    const string Title = "Antigravity 皮肤控制台";
     static string PanelUrl() {
         string info = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             @".gemini\config\wallpaper-engine-control\sidecar-info.json");
