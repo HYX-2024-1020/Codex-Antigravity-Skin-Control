@@ -12,28 +12,34 @@ public partial class MainWindow
 {
     private void AllWallpapers_Click(object sender, RoutedEventArgs e)
     {
-        SearchBox.Text = ""; UpdateGroups("*"); FilterBox.SelectedIndex = 0; UpdateFilter();
+        ShowPage(0); SearchBox.Text = ""; UpdateGroups("*"); FilterBox.SelectedIndex = 0; UpdateFilter();
         SetStatus($"已清除筛选，显示完整壁纸库：{library.Items.Count} 张。");
     }
     private void OfflineVideos_Click(object sender, RoutedEventArgs e)
     {
         ShowPage(0); SearchBox.Text = ""; UpdateGroups("*"); FilterBox.SelectedIndex = 6; UpdateFilter();
         int count = library.Items.Count(a => a.IsLocalCopy && a.Kind == "video");
-        SetStatus(count > 0 ? $"已显示 {count} 段离线视频。双击可预览，点击“应用全局皮肤”后使用。" : "本地库中还没有视频。可导入 MP4，或选择 Wallpaper 场景生成离线副本。");
+        SetStatus(count > 0 ? $"已显示 {count} 段离线视频。双击可预览，点击“应用壁纸”后使用。" : "本地库中还没有视频。可导入 MP4，或选择 Wallpaper 场景生成离线副本。");
     }
     private async void ClientTheme_Click(object sender, RoutedEventArgs e)
     {
-        if (changingClientTheme || closing || applyTask is { IsCompleted: false }) return;
+        if (changingClientTheme || closing || applyTask is { IsCompleted: false } || skinChangeTask is { IsCompleted: false }) return;
         var target = DesktopClient.Find();
         if (target is null || target.Minimized) { ClientThemeStatus.Text = "请先恢复官方客户端主窗口，再切换主题。"; return; }
-        bool restore = active is not null, wasPaused = paused;
+        bool restore = false;
         string theme = ClientThemeBox.SelectedIndex == 0 ? "light" : "dark";
         changingClientTheme = true; ClientThemeButton.IsEnabled = false; UpdateSelectionControls();
         ClientThemeStatus.Text = "正在通过官方外观设置切换…";
         try
         {
-            await StopAsync(true); await StopPreviewAsync(); await StopIntroPreviewAsync();
-            clientThemeTask = ClientAppearance.SetAsync(target, theme, lifetime.Token); await clientThemeTask;
+            if (skin.Frame is not null)
+            {
+                await ChangeRuntimeAsync("pause");
+                restore = true;
+            }
+            await StopPreviewAsync();
+            await StopIntroPreviewAsync();
+            await ClientAppearance.SetAsync(target, theme, lifetime.Token);
             settings.ClientTheme = theme; Save();
             ClientThemeStatus.Text = "已确认客户端切换为" + (theme == "light" ? "日间浅色" : "夜间深色") + "，无需重启。";
         }
@@ -42,9 +48,9 @@ public partial class MainWindow
         finally
         {
             changingClientTheme = false; ClientThemeButton.IsEnabled = true;
-            if (!closing && restore && library.Items.FirstOrDefault(a => a.Id == settings.AppliedId) is SkinAsset applied) await BeginApplyAsync(applied, false);
-            else if (wasPaused && !closing) { paused = true; PauseButton.Content = "继续皮肤"; UpdateApplied(); }
+            if (!closing && restore && library.Items.FirstOrDefault(a => a.Id == settings.AppliedId) is SkinAsset applied) await BeginApplyAsync(applied);
             UpdateSelectionControls(); QueuePreview();
+            if (closeAfterTheme) Close();
         }
     }
     private void UpdateSelectionControls()
@@ -108,13 +114,6 @@ public partial class MainWindow
     {
         if (selected is null || expanded || ItemsControl.ContainerFromElement(AssetList, e.OriginalSource as DependencyObject) is null) return;
         expanded = true; settings.PreviewExpanded = true; UpdateLibraryVisibility(); Save(); await Dispatcher.Yield(DispatcherPriority.Loaded); QueuePreview();
-    }
-    private void DayTheme_Click(object sender, RoutedEventArgs e) => UiThemeBox.SelectedIndex = 1;
-    private void NightTheme_Click(object sender, RoutedEventArgs e) => UiThemeBox.SelectedIndex = 0;
-    private void UpdateThemeButtons()
-    {
-        DayThemeButton.Style = (Style)FindResource(settings.UiTheme == "light" ? "Primary" : typeof(Button));
-        NightThemeButton.Style = (Style)FindResource(settings.UiTheme == "dark" ? "Primary" : typeof(Button));
     }
     private void AutoScan_Changed(object sender, RoutedEventArgs e)
     {

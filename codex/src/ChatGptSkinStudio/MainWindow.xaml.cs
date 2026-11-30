@@ -21,52 +21,54 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer monitor = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly DispatcherTimer previewDelay = new() { Interval = TimeSpan.FromMilliseconds(260) };
     private readonly DispatcherTimer libraryTimer = new() { Interval = TimeSpan.FromSeconds(30) };
+    private readonly DispatcherTimer statusTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly SemaphoreSlim previewGate = new(1, 1);
     private readonly SemaphoreSlim introGate = new(1, 1);
     private readonly SemaphoreSlim libraryGate = new(1, 1);
     private readonly CancellationTokenSource lifetime = new();
     private readonly PreviewHost previewHost = new(), introHost = new();
-    private Forms.NotifyIcon? tray;
-    private System.Drawing.Icon? trayIcon;
     private LibraryScan library = new(Library.Builtins(), new(), "", new());
     private SkinAsset? selected;
-    private RenderLease? preview, active, introPreview, transient;
-    private CancellationTokenSource? previewCancellation, applyCancellation, introCancellation;
+    private RenderLease? preview, introPreview;
+    private SkinStatus skin = new();
+    private CancellationTokenSource? previewCancellation, introCancellation;
     private Task? applyTask;
+    private Task? skinChangeTask;
     private Task? recordingTask;
     private CancellationTokenSource? recordingCancellation;
     private Task? monitorTask;
-    private CancellationTokenSource? monitorCancellation;
     private readonly EventWaitHandle shutdown = new(false, EventResetMode.ManualReset, "Local\\ChatGptSkinStudio-Shutdown-1");
     private ClientWindow? client;
-    private string seenGeneration = "", autoAttempt = "", appliedTitle = "";
     private string applyingAssetId = "";
     private string previewAssetId = "";
-    private bool initialized, closing, allowClose, paused, expanded, monitorBusy, scanning, firstObserve = true, updatingSelection, updatingGroups, changingClientTheme;
+    private bool initialized, closing, allowClose, closeAfterTheme, expanded, monitorBusy, scanning, updatingSelection, updatingGroups, changingClientTheme;
     private Task? scanWork;
-    private Task? clientThemeTask;
     private int previewSequence;
     private int introSequence;
-    private int activeVersion;
-    private readonly bool startInTray;
     private bool previewOnly;
 
     private readonly EventWaitHandle showManager;
-    private bool exitRequested;
-    private void RequestExit() { exitRequested = true; Close(); }
-    public MainWindow(EventWaitHandle showManager, bool startInTray = false, bool previewOnly = false)
+    public MainWindow(bool previewOnly = false) : this(new EventWaitHandle(false, EventResetMode.AutoReset), previewOnly) { }
+
+    internal MainWindow(EventWaitHandle showManager, bool previewOnly)
     {
         this.showManager = showManager;
-        Application.Current.SessionEnding += (_, _) => exitRequested = true;
-        this.startInTray = startInTray; this.previewOnly=previewOnly; settings = LocalStore.Load(); shutdown.Reset();
+        this.previewOnly = previewOnly;
+        settings = LocalStore.Load();
+        shutdown.Reset();
         InitializeComponent();
+        statusTimer.Tick += (_, _) =>
+        {
+            statusTimer.Stop();
+            StatusToast.Visibility = Visibility.Collapsed;
+        };
         UiTheme.Apply(this, settings.UiTheme);
         SourceInitialized += (_, _) => UiTheme.Apply(this, settings.UiTheme);
         UiThemeBox.SelectedIndex = settings.UiTheme switch { "light" => 1, "halloween" => 2, _ => 0 };
         expanded = settings.PreviewExpanded; UpdateLibraryVisibility();
         ClientThemeBox.SelectedIndex = settings.ClientTheme == "light" ? 0 : 1;
         AutoScanBox.IsChecked = settings.AutoScan;
-        UpdateGroups(); UpdateHiddenCount(); UpdateThemeButtons();
+        UpdateGroups(); UpdateHiddenCount();
         RecordDurationBox.SelectedIndex = settings.RecordSeconds <= 10 ? 0 : settings.RecordSeconds >= 30 ? 2 : 1;
         PreviewContainer.Children.Add(previewHost); IntroPreviewContainer.Children.Add(introHost);
         FitBox.SelectedIndex = settings.Fit switch { "glass-light" => 1, "contain" => 2, "cover" => 3, "stretch" => 4, _ => 0 }; DimSlider.Value = settings.Dim; SurfaceSlider.Value = settings.Surface;
@@ -84,26 +86,20 @@ public partial class MainWindow : Window
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         initialized = true;
-        CreateTray();
-        await ScanAsync();
+        if (!previewOnly)
+        {
+            try
+            {
+                if (SkinRuntime.LoginEnabled()) SkinRuntime.SetLogin(true);
+                SkinRuntime.Start();
+            }
+            catch (Exception ex) { Report(ex); }
+        }
         UpdateClient(); monitor.Start(); libraryTimer.Start();
-        if (startInTray) HideToTray();
+        await ScanAsync(silent: true);
     }
-    private void CreateTray()
-    {
-        using var iconStream = Application.GetResourceStream(new Uri("pack://application:,,,/ChatGptSkinStudio;component/Assets/app.ico"))!.Stream;
-        using var loadedIcon = new System.Drawing.Icon(iconStream, 32, 32);
-        trayIcon = (System.Drawing.Icon)loadedIcon.Clone();
-        tray = new Forms.NotifyIcon { Text = "ChatGPT Skin Studio", Icon = trayIcon, Visible = true };
-        var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("打开管理器", null, (_, _) => Dispatcher.BeginInvoke(ShowManager));
-        menu.Items.Add("恢复客户端原样", null, (_, _) => Dispatcher.BeginInvoke(async () => await StopAsync()));
-        menu.Items.Add("退出并停止所有皮肤", null, (_, _) => Dispatcher.BeginInvoke(RequestExit));
-        tray.ContextMenuStrip = menu; tray.DoubleClick += (_, _) => Dispatcher.BeginInvoke(ShowManager);
-    }
-    private void ShowManager() { Show(); WindowState = WindowState.Normal; Activate(); QueuePreview(); }
-    private void HideToTray() { Hide(); SetStatus("已在托盘运行。双击托盘图标或桌面快捷方式可打开控制台。"); }
-    private void Background_Click(object sender, RoutedEventArgs e) => HideToTray();
+    private void ShowManager() { WindowState = WindowState.Normal; Activate(); QueuePreview(); }
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
     private async Task ScanAsync(bool silent = false)
     {
@@ -223,7 +219,7 @@ public partial class MainWindow : Window
         settings.GlassOpacity = GlassOpacitySlider.Value; settings.GlassBlur = GlassBlurSlider.Value;
         UpdateFitCaption(); UpdateGlassControls();
         Save(); QueuePreview();
-        SetStatus("预览参数已更新，点击“应用全局皮肤”后用于客户端。");
+        SetStatus("预览参数已更新，点击“应用壁纸”后用于客户端。");
     }
     private bool loadingChatGlass;
 
@@ -257,7 +253,7 @@ public partial class MainWindow : Window
             Saturation = WallpaperSaturation.Value
         };
         Save(); QueuePreview();
-        SetStatus("点击“应用全局皮肤”后，当前客户端将使用新的外观。");
+        SetStatus("点击“应用壁纸”后，当前客户端将使用新的外观。");
     }
 
     private void ResetChatGlass_Click(object sender, RoutedEventArgs e)
@@ -295,21 +291,37 @@ public partial class MainWindow : Window
         expanded = !expanded; settings.PreviewExpanded = expanded; UpdateLibraryVisibility(); Save();
         if (expanded) { await Dispatcher.Yield(DispatcherPriority.Loaded); QueuePreview(); } else await StopPreviewAsync();
     }
+    private void LibraryBody_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        AssetList.MaxHeight = ActualHeight * .68;
+        UpdatePreviewHeight();
+    }
+    private void PreviewPanel_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.WidthChanged) UpdatePreviewHeight();
+    }
+
+    private void UpdatePreviewHeight()
+    {
+        if (PreviewMedia is null || PreviewPanel.ActualWidth <= 2 || LibraryBody.ActualHeight <= 0) return;
+        PreviewMedia.Height = Math.Min((PreviewPanel.ActualWidth - 2) * 9 / 16, Math.Max(120, LibraryBody.ActualHeight - 110));
+    }
+
     private void UpdateLibraryVisibility()
     {
-        LibraryColumn.Width = expanded ? new GridLength(238) : new GridLength(1, GridUnitType.Star); GapColumn.Width = new GridLength(expanded ? 18 : 0);
+        LibraryColumn.Width = expanded ? new GridLength(238) : new GridLength(1, GridUnitType.Star); GapColumn.Width = new GridLength(expanded ? 22 : 0);
         PreviewColumn.Width = expanded ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         PreviewPanel.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
         AssetList.ItemsPanel = (ItemsPanelTemplate)FindResource(expanded ? "ListItems" : "GalleryItems");
         AssetList.ItemTemplate = expanded ? null : (DataTemplate)FindResource("GalleryTemplate");
         ScrollViewer.SetCanContentScroll(AssetList, expanded);
-        ExpandButton.Content = expanded ? "收起预览 · 查看全部壁纸" : "展开预览";
+        ExpandButton.Content = expanded ? "收起预览" : "展开预览";
     }
     private void UiTheme_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (!initialized) return;
         settings.UiTheme = UiThemeBox.SelectedIndex switch { 1 => "light", 2 => "halloween", _ => "dark" };
-        UiTheme.Apply(this, settings.UiTheme); UpdateThemeButtons(); Save();
+        UiTheme.Apply(this, settings.UiTheme); Save();
     }
     private async void Halloween_Click(object sender, RoutedEventArgs e)
     {
@@ -321,15 +333,26 @@ public partial class MainWindow : Window
     private async void Apply_Click(object sender, RoutedEventArgs e)
     {
         previewOnly=false;
-        if (selected is not null) await BeginApplyAsync(selected, false);
+        if (selected is not null) await BeginApplyAsync(selected);
     }
-    private async Task BeginApplyAsync(SkinAsset asset, bool animate)
+    private async Task BeginApplyAsync(SkinAsset asset)
     {
-        if (applyTask is { IsCompleted: false } || closing) return;
-        applyCancellation?.Dispose(); applyCancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        monitorCancellation?.Cancel();
-        var captured = PreferenceSnapshot.Of(settings); int version = ++activeVersion;
-        await RunApplyOperationAsync(asset.Id, () => ApplyCoreAsync(asset, captured, animate, applyCancellation.Token, version));
+        if (skinChangeTask is { IsCompleted: false }) return;
+        var captured = PreferenceSnapshot.Of(settings);
+        await RunApplyOperationAsync(asset.Id, async () =>
+        {
+            try
+            {
+                SkinRuntime.Start();
+                UpdateApplied(await SkinRuntime.SendAsync(new SkinCommand("apply", asset, captured), CancellationToken.None));
+                settings.AppliedId = asset.Id;
+                settings.AutoApply = true;
+                LocalStore.Save(settings);
+                SetStatus(skin.Frame?.State == "prepared" ? "全局画面已准备。切回客户端后可见。" : "全局皮肤已应用，可以关闭控制台。");
+            }
+            catch (OperationCanceledException) { SetStatus("等待皮肤后台超时，请检查客户端后重试。"); }
+            catch (Exception ex) { Report(ex); }
+        });
     }
     internal async Task RunApplyOperationAsync(string assetId, Func<Task> operation)
     {
@@ -343,72 +366,60 @@ public partial class MainWindow : Window
             // Release the completed operation before checking whether the user can apply again.
             // Checking from inside ApplyCoreAsync sees that same task as incomplete.
             applyTask = null; applyingAssetId = "";
-            ApplyButton.Content = "应用全局皮肤"; UpdateSelectionControls();
+            ApplyButton.Content = "应用壁纸"; UpdateSelectionControls();
         }
     }
-    private async Task ApplyCoreAsync(SkinAsset asset, Preferences captured, bool animate, CancellationToken token, int version)
+    private async Task ChangeRuntimeAsync(string action)
     {
-        RenderLease? pending = null;
+        SkinRuntime.Start();
+        UpdateApplied(await SkinRuntime.SendAsync(new SkinCommand(action), CancellationToken.None));
+    }
+    private async void Stop_Click(object sender, RoutedEventArgs e)
+    {
+        if (changingClientTheme || closing || skinChangeTask is { IsCompleted: false }) return;
+        skinChangeTask = RestoreOriginalAsync();
+        await skinChangeTask;
+    }
+    private async Task RestoreOriginalAsync()
+    {
         try
         {
-            var target = DesktopClient.Find() ?? throw new InvalidOperationException("请先从官方普通入口打开 ChatGPT 桌面端。");
-            target = await DesktopClient.RestoreForApplyAsync(target, token);
-            pending = await RenderLease.StartAsync(asset, captured, target, "render", nint.Zero, animate, token,
-                progress: phase => SetStatus(phase + "，其他预览和浏览功能可继续使用。"));
-            token.ThrowIfCancellationRequested();
-            if (version != activeVersion) throw new OperationCanceledException();
-            var old = active; active = pending; pending = null;
-            var opening = transient; transient = null;
-            paused = false; PauseButton.Content = "暂停皮肤"; appliedTitle = asset.Title;
-            settings.AppliedId = asset.Id; settings.AutoApply = true; Save(); seenGeneration = target.Generation;
-            var state = active.Session.ReadState();
-            SetStatus(state?.State == "prepared" ? "全局画面已准备。客户端当前被其他窗口遮挡，切回后可见。" : "全局皮肤已呈现，可直接继续使用客户端。");
-            UpdateApplied();
-            if (old is not null) await old.DisposeAsync();
-            if (opening is not null) await opening.DisposeAsync();
+            if (applyTask is { } applying) await applying;
+            await ChangeRuntimeAsync("stop");
+            settings.AutoApply = false;
+            LocalStore.Save(settings);
+            SetStatus("已恢复客户端原样。");
         }
-        catch (OperationCanceledException) { if (!closing) SetStatus("已取消本次应用。"); }
         catch (Exception ex) { Report(ex); }
-        finally
-        {
-            if (pending is not null) await pending.DisposeAsync();
-        }
     }
-    private async Task StopAsync(bool preserve = false)
-    {
-        int version = ++activeVersion;
-        monitorCancellation?.Cancel();
-        applyCancellation?.Cancel(); if (applyTask is { IsCompleted: false }) await applyTask;
-        if (monitorTask is { IsCompleted: false }) await monitorTask;
-        if (version != activeVersion) return;
-        var old = active; active = null;
-        var opening = transient; transient = null;
-        paused = false; PauseButton.Content = "暂停皮肤";
-        if (!preserve) { settings.AutoApply = false; Save(); }
-        UpdateApplied(); if (!closing) SetStatus("已恢复客户端原样。客户端继续运行。");
-        if (old is not null) await old.DisposeAsync();
-        if (opening is not null) await opening.DisposeAsync();
-    }
-    private async void Stop_Click(object sender, RoutedEventArgs e) => await StopAsync();
     private async void Pause_Click(object sender, RoutedEventArgs e)
     {
-        if (applyTask is { IsCompleted: false }) { SetStatus("应用完成后可暂停；也可点“恢复原样”取消本次应用。"); return; }
-        if (paused)
+        if (changingClientTheme || closing || applyTask is { IsCompleted: false } || skinChangeTask is { IsCompleted: false }) return;
+        try
         {
-            var asset = library.Items.FirstOrDefault(a => a.Id == settings.AppliedId);
-            if (asset is not null) await BeginApplyAsync(asset, false); else SetStatus("上次皮肤已不存在，请重新选择。");
+            if (skin.Paused)
+            {
+                var asset = library.Items.FirstOrDefault(a => a.Id == settings.AppliedId);
+                if (asset is not null) await BeginApplyAsync(asset);
+                else SetStatus("上次皮肤已不存在，请重新选择。");
+            }
+            else if (skin.Frame is not null)
+            {
+                skinChangeTask = ChangeRuntimeAsync("pause");
+                await skinChangeTask;
+                SetStatus("皮肤已暂停，原客户端继续运行。");
+            }
         }
-        else if (active is not null)
-        {
-            activeVersion++; var old = active; active = null; paused = true; PauseButton.Content = "继续皮肤";
-            UpdateApplied(); SetStatus("皮肤已暂停，原客户端继续运行。");
-            await old.DisposeAsync();
-        }
+        catch (Exception ex) { Report(ex); }
     }
-    private void UpdateApplied()
+    private void UpdateApplied(SkinStatus status)
     {
-        var state = active?.Session.ReadState();
-        AppliedStatus.Text = paused ? "已暂停 · " + appliedTitle : active is null ? "尚未应用皮肤" : state?.State == "resizing" ? "窗口调整中 · 原界面保持可操作，尺寸稳定后恢复皮肤" : $"{appliedTitle} · 全局 {state?.Width} × {state?.Height} · 原素材 {state?.SourceWidth} × {state?.SourceHeight} · {active.Material?.Description}";
+        skin = status;
+        PauseButton.Content = skin.Paused ? "继续皮肤" : "暂停皮肤";
+        var state = skin.Frame;
+        AppliedStatus.Text = skin.Paused ? "已暂停 · " + skin.Title : state is null ? "尚未应用皮肤"
+            : state.State == "resizing" ? "窗口调整中 · 尺寸稳定后恢复皮肤"
+            : $"{skin.Title} · 全局 {state.Width} × {state.Height} · 原素材 {state.SourceWidth} × {state.SourceHeight} · {skin.Material}";
     }
     private void UpdateClient()
     {
@@ -420,7 +431,7 @@ public partial class MainWindow : Window
     }
     private void Monitor_Tick(object? sender, EventArgs e)
     {
-        if (!closing && shutdown.WaitOne(0)) { RequestExit(); return; }
+        if (!closing && shutdown.WaitOne(0)) { Close(); return; }
         if (!closing && showManager.WaitOne(0)) ShowManager();
         if (monitorBusy || closing || changingClientTheme) return;
         monitorTask = ObserveClientAsync();
@@ -431,11 +442,6 @@ public partial class MainWindow : Window
         try
         {
             UpdateClient(); UpdateResolution();
-            if (active is not null && (!active.Session.Alive || active.Session.ReadState()?.State is "error" or "stopped"))
-            {
-                int version=activeVersion; var ended = active; var endedState=ended.Session.ReadState(); active = null; await ended.DisposeAsync();
-                if(version==activeVersion){SetStatus(client is null ? "客户端窗口已关闭，所属皮肤后台已停止。" : !string.IsNullOrEmpty(endedState?.Error) ? NativeSession.FriendlyError(endedState.Error) : "皮肤后台已停止。可重新应用；客户端保留。"); UpdateApplied();}
-            }
             if(preview is not null&&(!preview.Session.Alive||preview.Session.ReadState()?.State is "error" or "stopped"))
             {
                 var ended=preview;var endedState=ended.Session.ReadState();preview=null;previewAssetId="";
@@ -443,32 +449,12 @@ public partial class MainWindow : Window
                 PreviewMessage.Text=!string.IsNullOrEmpty(endedState?.Error)?NativeSession.FriendlyError(endedState.Error):"预览已结束，点击重新预览可再次读取真实画面。";
                 ResolutionText.Text="预览未就绪";await ended.DisposeAsync();
             }
-            if (transient is not null && !transient.Session.Alive) { var ended = transient; transient = null; await ended.DisposeAsync(); }
-            string generation = client is null ? "" : client.Generation;
-            bool appeared = client is { Minimized: false } && generation != seenGeneration;
-            if (client is null) seenGeneration = "";
-            if (appeared)
+            if (!previewOnly && applyTask is not { IsCompleted: false } && skinChangeTask is not { IsCompleted: false } && !changingClientTheme)
             {
-                seenGeneration = generation;
-                if (!previewOnly && !paused && settings.AutoApply && settings.ResumeOnClient && autoAttempt != generation)
-                {
-                    autoAttempt = generation;
-                    var asset = library.Items.FirstOrDefault(a => a.Id == settings.AppliedId);
-                    if (asset is not null) await BeginApplyAsync(asset, !firstObserve);
-                }
-                else if (!previewOnly && !firstObserve && settings.IntroEnabled && active is null && !paused && applyTask is not { IsCompleted: false })
-                {
-                    try {
-                        int version = activeVersion;
-                        monitorCancellation?.Dispose(); monitorCancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-                        var next = await RenderLease.StartAsync(Library.Builtins()[0], PreferenceSnapshot.Of(settings), client, "render", nint.Zero, true, monitorCancellation.Token, true);
-                        if(version==activeVersion&&!closing)transient=next;else await next.DisposeAsync();
-                    }
-                    catch (Exception ex) { LocalStore.Log("intro", ex.Message); }
-                }
+                var status = await SkinRuntime.SendAsync(new SkinCommand("status"), lifetime.Token);
+                if (!closing && applyTask is not { IsCompleted: false } && skinChangeTask is not { IsCompleted: false } && !changingClientTheme)
+                    UpdateApplied(status);
             }
-            firstObserve = false;
-            if (active is not null) UpdateApplied();
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { LocalStore.Log("monitor", ex.Message); }
@@ -545,7 +531,7 @@ public partial class MainWindow : Window
     { if (!initialized) return; settings.ResumeOnClient = ResumeBox.IsChecked == true; Save(); }
     private bool ReadAutoStart()
     {
-        try { using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"); return key?.GetValue("ChatGptSkinStudio") is string value && value.Contains(AppContext.BaseDirectory, StringComparison.OrdinalIgnoreCase); }
+        try { return SkinRuntime.LoginEnabled(); }
         catch (System.Security.SecurityException) { return false; }
     }
     private void AutoStart_Changed(object sender, RoutedEventArgs e)
@@ -553,13 +539,12 @@ public partial class MainWindow : Window
         if (!initialized) return;
         try
         {
-            using var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
-            string exe = Path.Combine(AppContext.BaseDirectory, "ChatGptSkinStudio.exe");
-            if (AutoStartBox.IsChecked == true) key.SetValue("ChatGptSkinStudio", "\"" + exe + "\" --tray");
-            else key.DeleteValue("ChatGptSkinStudio", false);
-            SetStatus(AutoStartBox.IsChecked == true ? "已启用登录启动；启动后留在托盘。" : "已关闭登录启动。");
+            bool enabled = AutoStartBox.IsChecked == true;
+            SkinRuntime.SetLogin(enabled);
+            if (enabled) SkinRuntime.Start();
+            SetStatus(enabled ? "已启用登录时静默启动皮肤后台。" : "已关闭下次登录时启动皮肤后台。");
         }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        catch (Exception ex)
         { initialized = false; AutoStartBox.IsChecked = ReadAutoStart(); initialized = true; Report(ex); }
     }
     private async void Import_Click(object sender, RoutedEventArgs e)
@@ -585,7 +570,7 @@ public partial class MainWindow : Window
     private async void Remove_Click(object sender, RoutedEventArgs e)
     {
         var assets = AssetList.SelectedItems.Cast<SkinAsset>().ToList(); if (assets.Count == 0) return;
-        bool InUse() => assets.Any(a => a.Id == applyingAssetId || a.Id == settings.AppliedId && (active is not null || paused));
+        bool InUse() => assets.Any(a => a.Id == applyingAssetId || a.Id == settings.AppliedId && settings.AutoApply);
         if (InUse()) { SetStatus("选中项里有正在应用或使用的皮肤，请先点击“恢复原样”，再移出这一张。其他壁纸可照常管理。"); return; }
         bool? deleteCopies = AskRemoval(assets.Count, assets.Count(a => a.IsLocalCopy)); if (deleteCopies is null) return;
         try {
@@ -625,7 +610,7 @@ public partial class MainWindow : Window
     {
         string file = Path.Combine(AppContext.BaseDirectory, "使用说明.txt");
         if (File.Exists(file)) { try { Process.Start(new ProcessStartInfo(file) { UseShellExecute = true }); } catch (Exception ex) { Report(ex); } }
-        else SetStatus("在壁纸库选中素材，预览后点击“应用全局皮肤”。当前设置页包含运行方式与显示限制。");
+        else SetStatus("在壁纸库选中素材，预览后点击“应用壁纸”。当前设置页包含运行方式与显示限制。");
     }
     private void CheckConnection_Click(object sender, RoutedEventArgs e) { UpdateClient(); SetStatus(ConnectionDetail.Text); }
     private bool savingOffline;
@@ -714,15 +699,44 @@ public partial class MainWindow : Window
         }
     }
     private void Save() { try { LocalStore.Save(settings); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SetStatus("本地设置暂时无法保存：" + ex.Message); } }
-    private void SetStatus(string text) => OperationStatus.Text = text;
+    private void SetStatus(string text)
+    {
+        OperationStatus.Text = text;
+        if (!initialized || closing || SettingsPage.IsVisible) return;
+        StatusToast.Visibility = Visibility.Visible;
+        statusTimer.Stop();
+        statusTimer.Start();
+    }
     private void Report(Exception ex) { LocalStore.Log("manager", ex.ToString()); SetStatus(ex.Message); }
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (allowClose) return; e.Cancel = true; if (closing) return;
-        if (!exitRequested) { HideToTray(); return; }
-        closing = true; SetStatus("正在结束所属背景与本地读取任务…"); monitor.Stop(); previewDelay.Stop(); libraryTimer.Stop(); lifetime.Cancel();
-        try { await StopAsync(true); await StopPreviewAsync(); await StopIntroPreviewAsync(); if (clientThemeTask is not null) { try { await clientThemeTask; } catch (Exception ex) { LocalStore.Log("theme-exit", ex.Message); } } if (scanWork is not null) { try { await scanWork; } catch (OperationCanceledException) { } } if (savingOfflineTask is not null) await savingOfflineTask; if (recordingTask is not null) await recordingTask; }
-        finally { recordingCancellation?.Dispose(); tray?.Dispose(); tray = null; trayIcon?.Dispose(); trayIcon = null; shutdown.Dispose(); lifetime.Dispose(); allowClose = true; _ = Dispatcher.BeginInvoke(new Action(Close)); }
+        if (allowClose) return;
+        e.Cancel = true;
+        if (closing) return;
+        if (changingClientTheme) { closeAfterTheme = true; return; }
+        closing = true;
+        SetStatus("正在关闭控制台…");
+        monitor.Stop(); previewDelay.Stop(); libraryTimer.Stop(); statusTimer.Stop(); lifetime.Cancel();
+        try
+        {
+            if (applyTask is { } applying) await applying;
+            if (skinChangeTask is { } changing)
+                try { await changing; } catch (Exception ex) { LocalStore.Log("skin-close", ex.Message); }
+            if (monitorTask is { } observing) await observing;
+            await StopPreviewAsync();
+            await StopIntroPreviewAsync();
+            if (scanWork is { } scan) { try { await scan; } catch (OperationCanceledException) { } }
+            if (savingOfflineTask is { } saving) await saving;
+            if (recordingTask is { } recording) await recording;
+        }
+        finally
+        {
+            recordingCancellation?.Dispose();
+            shutdown.Dispose();
+            lifetime.Dispose();
+            allowClose = true;
+            _ = Dispatcher.BeginInvoke(new Action(Close));
+        }
     }
     private sealed class FormsOwner : Forms.IWin32Window
     {

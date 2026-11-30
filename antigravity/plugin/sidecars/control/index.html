@@ -519,32 +519,78 @@
     }
     html { background: transparent !important; }
     body { backdrop-filter: blur(9px); }
-  #skin-studio{--ink:#eae8ee;--line:#383442;--mint:#c6b9e5;--bg:#14111a;--text:var(--ink);--text-muted:#a9a5b3;--card-border:var(--line);--card-bg:#1e1c25;--accent:var(--mint);--track-bg:#454150;max-width:1200px;margin:auto;color:var(--ink);font:15px/1.55 Inter,"Microsoft YaHei UI",sans-serif}
-body:has(#skin-studio){background:#14111a!important;padding:clamp(18px,4vw,55px);color-scheme:dark}
-.studio-head{display:flex;align-items:center;gap:14px;padding-bottom:21px;border-bottom:1px solid var(--line);margin-bottom:30px}
-.studio-head h1{font-size:19px;letter-spacing:.04em}.studio-layout{display:grid;grid-template-columns:minmax(210px,.8fr) minmax(0,1.85fr);gap:clamp(20px,4vw,58px)}
-#skin-studio figure{border-radius:18px;background:#2b2735;overflow:hidden;margin-bottom:20px}#studio-preview{aspect-ratio:16/10;background:linear-gradient(130deg,#292239,#474351)}#studio-preview>*{width:100%;height:100%;object-fit:cover}
-#skin-studio figcaption{padding:14px 18px 17px}#skin-studio figcaption>*{display:block;overflow-wrap:anywhere}#skin-studio small{color:#bab5c6;font-size:12px}#studio-name{margin-top:3px}
-#skin-studio nav{display:grid;gap:5px}#skin-studio nav button{background:none;border:0;border-radius:9px;color:#c1beca;text-align:left;padding:12px 16px;font:inherit;cursor:pointer}#skin-studio nav button[aria-pressed=true]{background:#312a41;color:#ddd5f0;font-weight:650}#skin-studio nav button:hover{background:#2a2537}
-.studio-pages h2{font-size:clamp(25px,3vw,36px);line-height:1.2;margin:0 0 23px;letter-spacing:-.04em}
-#skin-studio .card,#skin-studio .hook-card,#appearance-controls{border:1px solid var(--line);background:#1d1a24;border-radius:16px;padding:20px}
-#skin-studio .control-group{padding:12px 0;margin:0;border-bottom:1px solid #35313f}#skin-studio .control-label-row{margin-bottom:9px;font-size:14px}
-#skin-studio .val-badge{color:#cfc5e8;background:#332e3f;font-variant-numeric:tabular-nums}#skin-studio .file-btn{border:1px solid #5e5672;border-radius:9px;color:#e0d9f1;background:#39314b;padding:9px 16px}
-#appearance-controls,#wallpaper-extra-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}#skin-studio #reset-appearance{margin-top:16px}#skin-studio input[type=range]{accent-color:#b8abd8}#skin-studio .text-input{color:#e7e5ed;background:#14111a}#skin-studio button:focus-visible{outline:2px solid #c6b9e5;outline-offset:2px}
-@media(max-width:680px){.studio-layout{display:block}#skin-studio figure{display:flex;align-items:center}#studio-preview{width:110px;flex:none}#skin-studio nav{display:flex;flex-wrap:wrap;margin-bottom:20px}#skin-studio nav button{padding:8px}#appearance-controls,#wallpaper-extra-controls{grid-template-columns:1fr}}
+    body:has(#skin-studio) { background:#ffffff!important; padding:0; color-scheme:light; }
+    #skin-studio {
+      --bg:#ffffff; --card-bg:#fafbfc; --card-border:#dce1e5; --text:#202830;
+      --text-muted:#53616c; --accent:#226c59; --track-bg:#dce1e5; --toggle-active:var(--accent);
+      --md-sys-color-primary:var(--accent); --md-sys-color-on-primary:#ffffff;
+      color:var(--text); font:14px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif;
+    }
+    .studio-layout { display:grid; grid-template-columns:190px minmax(0,1fr); min-height:100vh; }
+    #skin-studio aside { background:#f7f8fa; border-right:1px solid var(--card-border); padding:24px 16px; }
+    .studio-head { margin:0 6px 26px; }
+    .studio-head h1 { font-size:18px; margin-top:10px; color:var(--text); }
+    #skin-studio nav { display:grid; gap:8px; }
+    #skin-studio nav button { font:inherit; text-align:left; padding:12px 16px; color:inherit; background:transparent; border:0; border-radius:8px; cursor:pointer; }
+    #skin-studio nav button:hover { background:#e9edef; }
+    #skin-studio nav button[aria-pressed=true] { background:#dfefea; color:var(--accent); font-weight:600; }
+    .studio-pages { width:100%; min-width:0; padding:24px 26px; }
+    .studio-pages h2 { font-size:24px; line-height:1.4; margin-bottom:18px; }
+    #skin-studio .card,#skin-studio .hook-card,#appearance-controls,#skin-studio figure {
+      border:1px solid var(--card-border); background:var(--card-bg); border-radius:12px; padding:20px;
+    }
+    #skin-studio figure { padding:0; display:flex; align-items:center; overflow:hidden; margin-bottom:16px; }
+    #studio-preview { width:clamp(112px,18vw,200px); aspect-ratio:16/9; flex:none; background:#f4f6f7; }
+    #studio-preview>* { width:100%; height:100%; object-fit:cover; }
+    #skin-studio figcaption { min-width:0; padding:12px 18px; }
+    #skin-studio figcaption>* { display:block; overflow-wrap:anywhere; }
+    #skin-studio small { color:var(--text-muted); }
+    #skin-studio .control-group { margin:0; padding:14px 0; border-bottom:1px solid var(--card-border); }
+    #skin-studio .control-label-row { margin-bottom:8px; font-size:14px; }
+    #skin-studio .val-badge { color:var(--accent); background:#dfefea; font-variant-numeric:tabular-nums; }
+    #skin-studio .file-btn { background:var(--accent); color:#ffffff; border:0; border-radius:8px; padding:9px 16px; font-weight:600; }
+    #appearance-controls,#wallpaper-extra-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:24px; }
+    #skin-studio #reset-appearance { margin-top:16px; }
+    #skin-studio .text-input { background:#ffffff; color:var(--text); }
+    #skin-studio :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    #skin-studio input[type=range] { width:100%; accent-color:var(--accent); }
+    #skin-studio #workshop-results:not([hidden]) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:8px; }
+    #skin-studio #workshop-results button { display:grid; align-content:start; border-radius:8px; background:#f1f3f5!important; padding:8px; }
+    #skin-studio #workshop-results img { width:100%; height:86px; border-radius:6px; }
+    #skin-studio #workshop-results .browse-name { white-space:normal; font-size:13px; }
+    @media(max-width:680px) {
+      .studio-layout { display:block; }
+      #skin-studio aside { padding:14px 16px; }
+      .studio-head { display:flex; align-items:center; gap:12px; margin:0 0 12px; }
+      .studio-head h1 { margin:0; }
+      #skin-studio nav { display:flex; flex-wrap:wrap; gap:4px; }
+      #skin-studio nav button { padding:8px; }
+      #appearance-controls,#wallpaper-extra-controls { grid-template-columns:1fr; }
+    }
 
-#skin-studio .studio-head{justify-content:flex-start}
-#skin-studio .studio-head details{margin-left:auto}
-#skin-studio .studio-pages>section+section{margin-top:30px}
-#skin-studio aside{align-self:start;position:sticky;top:20px}
-#skin-studio #workshop-results:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px}
-#skin-studio #workshop-results button{display:grid;align-content:start;border-radius:10px;background:#2d2937!important;padding:8px}
-#skin-studio #workshop-results img{width:100%;height:86px;border-radius:6px}
-#skin-studio #workshop-results .browse-name{white-space:normal;font-size:13px}
-#skin-studio summary{cursor:pointer;padding:12px 0}
-#skin-studio input[type=range]{width:100%}
-@media(max-width:680px){#skin-studio aside{position:static}}
-
+    .studio-mark { display:grid; place-items:center; width:36px; height:36px; border-radius:9px; background:#dfefea; color:#226c59; font:24px "Segoe UI Symbol"; }
+    .library-bar,.library-tools { display:flex; align-items:center; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+    .library-bar h2 { margin:0 auto 0 0; }
+    .library-bar button,.library-tools button,#skin-studio .library-apply { border:0; padding:9px 14px; border-radius:8px; font:inherit; cursor:pointer; background:#f1f3f5; color:#202830; }
+    .library-tools input { flex:1; min-width:130px; border:1px solid #dce1e5; border-radius:7px; padding:9px 12px; font:inherit; }
+    .library-body { display:grid; grid-template-columns:minmax(0,1fr); gap:18px; align-items:start; }
+    .library-body.preview-open { grid-template-columns:minmax(150px,238px) minmax(0,1fr); }
+    #skin-studio #workshop-results { margin:0!important; max-height:68vh!important; grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr)); }
+    #skin-studio #workshop-results button { display:flex; flex-direction:column; align-items:start; gap:8px; border:1px solid #dce1e5!important; background:#fafbfc!important; padding:8px; font:inherit; cursor:pointer; }
+    #skin-studio #workshop-results button[aria-pressed=true] { background:#dfefea!important; border-color:#226c59!important; }
+    #skin-studio #workshop-results img { height:auto; aspect-ratio:16/9; }
+    #skin-studio .preview-open #workshop-results { grid-template-columns:1fr; }
+    #skin-studio .preview-open #workshop-results button { flex-direction:row; align-items:center; }
+    #skin-studio .preview-open #workshop-results img { width:64px; height:48px; }
+    #skin-studio figure { display:block; }
+    #studio-preview { width:100%; aspect-ratio:16/9; }
+    #studio-preview>* { object-fit:contain; }
+    #skin-studio .library-apply { background:#226c59; color:white; margin:0 18px 16px; }
+    #skin-studio .library-apply:disabled { opacity:.5; cursor:default; }
+    #skin-studio .segmented { background:#f1f3f5; }
+    #skin-studio .segmented-btn.active { background:#dfefea; color:#226c59; }
+    #skin-studio .studio-head h1 { font-weight:600; }
+    @media(max-width:680px) { .library-body.preview-open { grid-template-columns:1fr; } .preview-open figure { grid-row:1; } }
 </style>
 </head>
 <body>
@@ -1828,6 +1874,10 @@ body:has(#skin-studio){background:#14111a!important;padding:clamp(18px,4vw,55px)
           label.textContent = wallpaper.title + (wallpaper.kind === "video" ? " · 视频" : " · 预览图");
           button.append(label);
           button.onclick = () => {
+            if (location.search === "?desktop") {
+              workshopResults.dispatchEvent(new CustomEvent("select-wallpaper", {detail:{wallpaper,button}}));
+              return;
+            }
             applyWallpaperPath(wallpaper.media);
             workshopResults.hidden = true;
           };
@@ -2151,12 +2201,15 @@ body:has(#skin-studio){background:#14111a!important;padding:clamp(18px,4vw,55px)
 const desk = document.createElement("main");
 desk.id = "skin-studio";
 const el = id => document.getElementById(id);
-desk.innerHTML = `<header class="studio-head"><img src="data:image/png;base64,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" width="42" height="42" alt=""><h1>反重力皮肤控制台</h1></header>
-<div class="studio-layout"><aside><figure><div id="studio-preview"></div><figcaption><small>当前壁纸</small><strong id="studio-name">读取中…</strong></figcaption></figure>
-<nav aria-label="外观设置"><button data-tab="wall" aria-pressed="true">壁纸与播放</button><button data-tab="glass" aria-pressed="false">玻璃与配色</button><button data-tab="service" aria-pressed="false">服务与诊断</button></nav></aside>
-<div class="studio-pages"><section id="wall"><h2>壁纸与播放</h2></section><section id="glass" hidden><h2>玻璃与配色</h2></section><section id="service" hidden><h2>服务与诊断</h2></section></div></div>`;
+document.title = "反重力皮肤控制台";
+desk.innerHTML = `<div class="studio-layout"><aside><header class="studio-head"><span class="studio-mark" aria-hidden="true">▧</span><h1>反重力皮肤控制台</h1></header>
+<nav aria-label="控制台"><button data-tab="wall" aria-pressed="true">壁纸库</button><button data-tab="glass" aria-pressed="false">外观与播放</button><button data-tab="service" aria-pressed="false">设置与连接</button></nav></aside>
+<div class="studio-pages"><section id="wall"><div class="library-bar"><h2>壁纸库</h2><button id="library-toggle">收起预览</button></div>
+<div class="library-tools"><input id="library-search" type="search" aria-label="搜索壁纸" placeholder="搜索壁纸…"><button id="library-scan">立即扫描</button><button id="library-path">添加壁纸</button></div>
+<div class="library-body preview-open"><div id="library-items"></div><figure><div id="studio-preview"></div><figcaption><strong id="studio-name">读取中…</strong></figcaption><button class="library-apply" disabled>应用壁纸</button></figure></div></section>
+<section id="glass" hidden><h2>外观与播放</h2></section><section id="service" hidden><h2>设置与连接</h2></section></div></div>`;
 document.body.prepend(desk);
-el("wall").append(el("card-wallpaper"));
+el("glass").append(el("card-wallpaper"));
 el("glass").append(el("appearance-controls"),el("reset-appearance"));
 el("wallpaper-controls-body").append(el("wallpaper-extra-controls"));
 el("wallpaper-controls-body").querySelector("details").remove();
@@ -2176,34 +2229,82 @@ for(const button of desk.querySelectorAll("nav button")) button.onclick=()=>{
   }
 };
 
-el("wall").querySelector(".segmented").hidden=true;
-desk.querySelector("nav").remove();
-el("glass").hidden=false;
-const services=document.createElement("details");
-services.innerHTML="<summary>服务与诊断</summary>";
-el("service").before(services);
-services.append(el("service"));
-el("service").hidden=false;
-el("service").querySelector("h2").remove();
-el("wall").querySelector(".card-title").textContent="显示壁纸";
+el("card-wallpaper").querySelector(".card-title").textContent="显示壁纸";
 el("switch-wallpaper").setAttribute("aria-label","显示壁纸");
 inputWallpaperUrl.onchange=()=>{ if(inputWallpaperUrl.value.trim())applyWallpaperPath(inputWallpaperUrl.value.trim()); };
 
+const libraryBody=desk.querySelector(".library-body");
+const figure=libraryBody.querySelector("figure");
+const applyButton=figure.querySelector("button");
+let pending=null;
 let previous;
+function setPreview(open){
+  figure.hidden=!open;
+  libraryBody.classList.toggle("preview-open",open);
+  el("library-toggle").textContent=open?"收起预览":"展开预览";
+}
+el("library-toggle").onclick=()=>setPreview(figure.hidden);
+workshopButton.parentElement.hidden=true;
+el("library-items").append(workshopResults);
+const empty=document.createElement("p");
+empty.textContent="没有匹配的壁纸";
+empty.hidden=true;
+el("library-items").append(empty);
+function filterLibrary(){
+  const term=el("library-search").value.trim().toLocaleLowerCase();
+  const rows=Array.from(workshopResults.querySelectorAll("button"));
+  for(const row of rows) row.hidden=!row.textContent.toLocaleLowerCase().includes(term);
+  empty.hidden=!rows.length||rows.some(row=>!row.hidden);
+}
+el("library-search").oninput=filterLibrary;
+async function scan(){
+  el("library-scan").disabled=true;
+  try {
+    workshopResults.replaceChildren();
+    workshopResults.hidden=true;
+    await workshopButton.onclick();
+    filterLibrary();
+  } finally { el("library-scan").disabled=false; }
+}
+el("library-scan").onclick=scan;
+el("library-path").onclick=()=>{
+  desk.querySelector('[data-tab="glass"]').click();
+  inputWallpaperUrl.scrollIntoView({block:"center"});
+  inputWallpaperUrl.focus();
+};
+workshopResults.addEventListener("select-wallpaper",({detail})=>{
+  pending=detail.wallpaper;
+  for(const row of workshopResults.querySelectorAll("button"))row.setAttribute("aria-pressed",String(row===detail.button));
+  setPreview(true);
+  refreshStudioPreview();
+});
+applyButton.onclick=()=>{
+  if(!pending)return;
+  const media=pending.media;
+  pending=null;
+  applyWallpaperPath(media);
+  refreshStudioPreview();
+};
 function refreshStudioPreview(){
   const {url,type,enabled}=state.wallpaper;
-  const key=JSON.stringify([url,type,enabled]);
+  const src=pending?.media || (enabled && type!=="none"?url:"");
+  const kind=pending?.kind || type;
+  const name=pending?.title || (src?src.split(/[\\/]/).pop().split("?")[0]:"未启用壁纸");
+  applyButton.disabled=!pending;
+  const key=JSON.stringify([src,kind,name]);
   if(previous===key)return;
   previous=key;
   const box=el("studio-preview");
   box.replaceChildren();
-  el("studio-name").textContent=enabled && type!=="none" && url ? url.split(/[\\/]/).pop().split("?")[0] : "已关闭";
-  if(!enabled || !url || type==="none") return;
-  const media=document.createElement(type==="video"?"video":"img");
-  if(type==="video"){media.muted=true;media.preload="auto";media.playsInline=true;}
-  media.src=resolveMediaSrc(url);
+  el("studio-name").textContent=name;
+  if(!src)return;
+  const media=document.createElement(kind==="video"?"video":"img");
+  if(kind==="video"){media.muted=true;media.controls=true;media.preload="metadata";media.playsInline=true;}
+  else media.alt=name;
+  media.src=resolveMediaSrc(src);
   box.append(media);
 }
+scan();
 window.refreshStudioPreview=refreshStudioPreview;
 refreshStudioPreview();
 desk.addEventListener("change",()=>queueMicrotask(refreshStudioPreview));

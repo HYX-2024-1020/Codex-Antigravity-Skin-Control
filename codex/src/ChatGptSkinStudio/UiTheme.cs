@@ -11,7 +11,7 @@ internal static class UiTheme
     {
         string[] colors = name switch
         {
-            "light" => new[] { "#F4F6F8", "#FFFFFF", "#E9EEF2", "#FFFFFF", "#15232D", "#526675", "#D6DFE6", "#D9EEE8", "#E9F1F2", "#186B58", "#FFFFFF", "#D9E5E9", "#E8EDF1" },
+            "light" => new[] { "#FFFFFF", "#F7F8FA", "#F1F3F5", "#FAFBFC", "#202830", "#53616C", "#DCE1E5", "#DFEFEA", "#E9EDEF", "#226C59", "#FFFFFF", "#E6EBEE", "#F4F6F7" },
             "halloween" => new[] { "#16111D", "#201829", "#2A2034", "#261C30", "#F9F0E5", "#B7A7C1", "#49324E", "#493022", "#36273E", "#FFB56B", "#301B12", "#483652", "#100D16" },
             _ => new[] { "#10171E", "#172129", "#202E38", "#1A2731", "#EDF4F5", "#9CAFB9", "#30424D", "#23433E", "#23343F", "#7DE2CA", "#102D25", "#2C414D", "#0B1117" }
         };
@@ -21,8 +21,8 @@ internal static class UiTheme
         {
             int dark = name == "light" ? 0 : 1;
             if (DwmSetWindowAttribute(handle, 20, ref dark, sizeof(int)) != 0) DwmSetWindowAttribute(handle, 19, ref dark, sizeof(int));
-            var caption = (Color)ColorConverter.ConvertFromString(colors[0]);
-            var text = (Color)ColorConverter.ConvertFromString(colors[4]);
+            var caption = (Color)ColorConverter.ConvertFromString(name == "light" ? "#1F8F96" : colors[0]);
+            var text = (Color)ColorConverter.ConvertFromString(name == "light" ? "#FFFFFF" : colors[4]);
             int captionColor = caption.R | caption.G << 8 | caption.B << 16;
             int textColor = text.R | text.G << 8 | text.B << 16;
             DwmSetWindowAttribute(handle, 35, ref captionColor, sizeof(int));

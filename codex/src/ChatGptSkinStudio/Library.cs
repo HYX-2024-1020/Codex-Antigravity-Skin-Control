@@ -84,7 +84,7 @@ internal sealed class Preferences
     public string SelectedId { get; set; } = "builtin-aurora";
     public string AppliedId { get; set; } = "";
     public bool AutoApply { get; set; }
-    public string UiTheme { get; set; } = "dark";
+    public string UiTheme { get; set; } = "light";
     public bool LibraryCollapsed { get; set; }
     public bool PreviewExpanded { get; set; }
     public bool AutoScan { get; set; } = true;
@@ -107,7 +107,7 @@ internal sealed class Preferences
         Surface = double.IsFinite(Surface) ? Math.Clamp(Surface, 0, 1) : .72;
         IntroSeconds = double.IsFinite(IntroSeconds) ? Math.Clamp(IntroSeconds, .3, 5) : 1.2;
         Directories ??= new(); Imports ??= new();
-        if (UiTheme is not ("light" or "dark" or "halloween")) UiTheme = "dark";
+        if (UiTheme is not ("light" or "dark" or "halloween")) UiTheme = "light";
         if (ClientTheme is not ("auto" or "light" or "dark")) ClientTheme = "auto";
         Catalog.Normalize(this);
         RecordSeconds = Math.Clamp(RecordSeconds, 5, 60);

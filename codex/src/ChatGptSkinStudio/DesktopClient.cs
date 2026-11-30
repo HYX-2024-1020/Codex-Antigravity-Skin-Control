@@ -47,6 +47,9 @@ internal static class DesktopClient
             var type = new StringBuilder(128);
             GetClassName(window, type, type.Capacity);
             if (type.ToString() != "Chrome_WidgetWin_1") return true;
+            // Electron also creates unowned tool windows for companions. Their bounds can span a monitor.
+            const int extendedStyle = -20, toolWindow = 0x80;
+            if ((GetWindowLongW(window, extendedStyle) & toolWindow) != 0) return true;
             bool minimized = IsIconic(window);
             Rect r;
             if (DwmGetWindowAttribute(window, 9, out r, Marshal.SizeOf<Rect>()) != 0 && !GetWindowRect(window, out r)) return true;
@@ -83,6 +86,7 @@ internal static class DesktopClient
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumCallback callback, nint parameter);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint pid);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
+    [DllImport("user32.dll")] private static extern int GetWindowLongW(nint window, int index);
     [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
     [DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint window, int command);
     [DllImport("user32.dll")] private static extern nint GetWindow(nint window, uint command);

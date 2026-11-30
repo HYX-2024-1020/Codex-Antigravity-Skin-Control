@@ -29,7 +29,7 @@ WizardStyle=modern
 CloseApplications=yes
 CloseApplicationsFilter=ChatGptSkinStudio.exe,SkinRenderer.exe
 RestartApplications=no
-AppMutex=Local\ChatGptSkinStudio-1
+AppMutex=Local\ChatGptSkinStudio-1,Local\ChatGptSkinStudio-Runtime-1
 UninstallDisplayName=ChatGPT Skin Studio V1.1.4
 
 [Languages]
@@ -63,19 +63,19 @@ begin
   if FileExists(ExpandConstant('{app}\ChatGptSkinStudio.exe')) then
     Exec(ExpandConstant('{app}\ChatGptSkinStudio.exe'), '--shutdown', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Count := 0;
-  while CheckForMutexes('Local\ChatGptSkinStudio-1') and (Count < 60) do
+  while CheckForMutexes('Local\ChatGptSkinStudio-1,Local\ChatGptSkinStudio-Runtime-1') and (Count < 60) do
   begin
     Sleep(500);
     Count := Count + 1;
   end;
-  Result := not CheckForMutexes('Local\ChatGptSkinStudio-1');
+  Result := not CheckForMutexes('Local\ChatGptSkinStudio-1,Local\ChatGptSkinStudio-Runtime-1');
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   if not CloseManager() then
-    Result := '请从管理器或托盘菜单退出 ChatGPT Skin Studio 后再继续。官方 ChatGPT 客户端可以保持运行。';
+    Result := '皮肤后台或控制台仍在退出，请稍后重试。官方 ChatGPT 客户端可以保持运行。';
 end;
 
 function InitializeUninstall(): Boolean;

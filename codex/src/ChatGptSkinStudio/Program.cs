@@ -13,10 +13,16 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args.Contains("--skin-runtime") || args.Contains("--tray"))
+        {
+            try { return SkinRuntime.RunAsync().GetAwaiter().GetResult(); }
+            catch (Exception ex) { LocalStore.Log("skin-runtime-exit", ex.ToString()); return 1; }
+        }
         try
         {
             if (args.Length > 0 && args[0] == "--shutdown")
             {
+                SkinRuntime.RequestShutdown();
                 try { using var signal = EventWaitHandle.OpenExisting("Local\\ChatGptSkinStudio-Shutdown-1"); signal.Set(); } catch (WaitHandleCannotBeOpenedException) { }
                 return 0;
             }
@@ -37,10 +43,10 @@ internal static class Program
             }
             using var showManager = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\ChatGptSkinStudio-ShowManager-1");
             using var single = new Mutex(true, "Local\\ChatGptSkinStudio-1", out bool first);
-            if (!first) { if (!args.Contains("--tray")) showManager.Set(); return 0; }
+            if (!first) { showManager.Set(); return 0; }
             var app = new Application();
             app.DispatcherUnhandledException += (_, e) => { LocalStore.Log("unhandled", e.Exception.ToString()); e.Handled = true; MessageBox.Show(e.Exception.Message, "ChatGPT Skin Studio"); };
-            return app.Run(new MainWindow(showManager,args.Contains("--tray"),args.Contains("--preview-only")));
+            return app.Run(new MainWindow(showManager, args.Contains("--preview-only")));
         }
         catch (Exception ex)
         {
