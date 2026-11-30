@@ -52,7 +52,7 @@ internal static class Program
             else completion.SetCanceled();
             try { await running; }
             catch (Exception ex) when (outcome == "failure" && ex is InvalidOperationException || outcome == "cancellation" && ex is OperationCanceledException) { }
-            Check(apply.IsEnabled && (string)apply.Content == "应用全局皮肤", outcome + ": same selection can be applied again after completion");
+            Check(apply.IsEnabled && (string)apply.Content == "应用壁纸", outcome + ": same selection can be applied again after completion");
         }
         bool retried = false;
         await window.RunApplyOperationAsync(item.Id, () => { retried = true; return Task.CompletedTask; });
