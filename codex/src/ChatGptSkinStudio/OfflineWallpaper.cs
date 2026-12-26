@@ -15,7 +15,7 @@ internal sealed record OfflineMedia(string Kind, string Path, string Description
 internal static class OfflineWallpaper
 {
     private static readonly SemaphoreSlim extracting = new(1, 1);
-    private const int CacheVersion = 2;
+    private const int CacheVersion = 3;
     private sealed record Manifest(int Version, string File, string Kind, string Description, string SourceEntry, int Width, int Height, long Bytes, string SHA256);
 
     internal static string CheckAvailability(SkinAsset asset, CancellationToken token)
@@ -34,6 +34,12 @@ internal static class OfflineWallpaper
     }
 
     internal static async Task<OfflineMedia> ResolveAsync(SkinAsset asset, CancellationToken token)
+    {
+        var original = await ResolveSourceAsync(asset, token);
+        return await MediaCompatibility.PrepareAsync(original, token);
+    }
+
+    private static async Task<OfflineMedia> ResolveSourceAsync(SkinAsset asset, CancellationToken token)
     {
         if (!asset.Usable) throw new InvalidOperationException(asset.Problem);
         if (asset.Kind is not ("scene" or "web")) return new(asset.Kind, asset.Path, asset.Detail.Length > 0 ? asset.Detail : asset.Kind == "builtin" ? "内置实时图形" : asset.Kind == "video" ? "原始视频 · 无需 Wallpaper Engine" : "原始素材 · 无需 Wallpaper Engine");
@@ -74,9 +80,9 @@ internal static class OfflineWallpaper
                 byte[] data = files.Read(name, token);
                 DecodedWallpaper decoded;
                 if (extension == ".tex") decoded = WallpaperTexture.Decode(data, token);
-                else if (extension is ".mp4" or ".m4v" or ".wmv") decoded = new(data, extension, 0, 0);
+                else if (Library.KindFor(name) == "video") decoded = new(data, extension, 0, 0);
                 else decoded = WallpaperTexture.EncodeImage(data);
-                bool video = decoded.Extension is ".mp4" or ".m4v" or ".wmv";
+                bool video = Library.KindFor("source" + decoded.Extension) == "video";
                 // Do not silently turn a particle sprite, icon, or preview into the wallpaper.
                 if (!video && (decoded.Width < 640 || decoded.Height < 360 || (long)decoded.Width * decoded.Height < 500000)) continue;
                 string kind = video ? "video" : "image";
@@ -146,7 +152,7 @@ internal static class OfflineWallpaper
     {
         string stem = System.IO.Path.GetFileNameWithoutExtension(name);
         string extension = System.IO.Path.GetExtension(name).ToLowerInvariant();
-        return extension is ".tex" or ".png" or ".jpg" or ".jpeg" or ".bmp" or ".mp4" or ".m4v" or ".wmv" &&
+        return (extension == ".tex" || Library.KindFor(name).Length > 0) &&
             !stem.StartsWith("preview", StringComparison.OrdinalIgnoreCase) && !stem.StartsWith("thumb", StringComparison.OrdinalIgnoreCase) &&
             !System.IO.Path.GetFileName(preview).Equals(System.IO.Path.GetFileName(name), StringComparison.OrdinalIgnoreCase) &&
             !name.Contains("/masks/", StringComparison.OrdinalIgnoreCase) && !name.Contains("/effects/", StringComparison.OrdinalIgnoreCase) &&
@@ -181,11 +187,14 @@ internal static class OfflineWallpaper
         internal ProjectFiles(string project, CancellationToken token)
         {
             root = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(project))!;
-            if (!File.Exists(project) || new FileInfo(project).Length > 1000000) throw new InvalidDataException("壁纸项目描述不可用。");
+            if (!File.Exists(project) || new FileInfo(project).Length > 16_000_000) throw new InvalidDataException("壁纸项目描述不可用。");
             if ((File.GetAttributes(project) & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException("不读取链接项目文件。");
             using var document = JsonDocument.Parse(File.ReadAllText(project));
-            MainFile = WallpaperPackage.Normalize(document.RootElement.GetProperty("file").GetString() ?? "scene.json");
-            string pkg = System.IO.Path.Combine(root, MainFile.EndsWith(".pkg", StringComparison.OrdinalIgnoreCase) ? MainFile : "scene.pkg");
+            if (!document.RootElement.TryGetProperty("file", out var main) || main.ValueKind != JsonValueKind.String)
+                throw new InvalidDataException("项目未指定主文件。");
+            MainFile = WallpaperPackage.Normalize(main.GetString()!);
+            string pkg = System.IO.Path.Combine(root, System.IO.Path.ChangeExtension(MainFile, ".pkg"));
+            if (!File.Exists(pkg)) pkg = System.IO.Path.Combine(root, "scene.pkg");
             CheckLocal(pkg);
             package = File.Exists(pkg) ? new WallpaperPackage(pkg) : null;
             try

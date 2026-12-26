@@ -69,7 +69,7 @@ internal sealed class SkinRuntime
     internal static async Task<SkinStatus> SendAsync(SkinCommand command, CancellationToken token)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(command.Action == "status" ? 1 : 90));
+        timeout.CancelAfter(TimeSpan.FromSeconds(command.Action == "status" ? 1 : 960));
         await using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         await pipe.ConnectAsync(timeout.Token);
         using var reader = new StreamReader(pipe, Encoding.UTF8, leaveOpen: true);

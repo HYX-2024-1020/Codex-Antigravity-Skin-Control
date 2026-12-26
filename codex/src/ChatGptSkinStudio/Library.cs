@@ -153,7 +153,7 @@ internal static class LocalStore
     internal static async Task<SkinAsset> ImportAsync(string source, CancellationToken token)
     {
         string kind = Library.KindFor(source);
-        if (kind.Length == 0 || !File.Exists(source)) throw new InvalidOperationException("请选择 PNG、JPG、BMP、GIF 或 MP4 视频。");
+        if (kind.Length == 0 || !File.Exists(source)) throw new InvalidOperationException("请选择可读取的本地图片或视频。");
         string id = Guid.NewGuid().ToString("N");
         string directory = System.IO.Path.Combine(Root, "media", id); Directory.CreateDirectory(directory);
         string target = System.IO.Path.Combine(directory, "original" + System.IO.Path.GetExtension(source).ToLowerInvariant());
@@ -186,7 +186,9 @@ internal static class Library
 {
     private static readonly Dictionary<string, (long Modified, long Length, BitmapImage Bitmap)> ThumbnailCache = new(StringComparer.OrdinalIgnoreCase);
     internal static string KindFor(string path) => System.IO.Path.GetExtension(path).ToLowerInvariant() switch
-    { ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" => "image", ".mp4" or ".m4v" or ".wmv" => "video", _ => "" };
+    { ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".webp" or ".avif" or ".tif" or ".tiff" => "image",
+      ".mp4" or ".m4v" or ".wmv" or ".webm" or ".mkv" or ".mov" or ".avi" or ".ogv" or ".mpeg" or ".mpg" or ".m2ts" or ".ts" or ".flv" => "video",
+      _ => "" };
     internal static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value.ToLowerInvariant())))[..24];
     internal static List<SkinAsset> Builtins() => new()
     {
@@ -204,6 +206,9 @@ internal static class Library
         void Steam(string? path) { if (!string.IsNullOrWhiteSpace(path) && Directory.Exists(path)) steam.Add(System.IO.Path.GetFullPath(path)); }
         foreach (string key in new[] { @"HKEY_CURRENT_USER\Software\Valve\Steam", @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam", @"HKEY_LOCAL_MACHINE\SOFTWARE\Valve\Steam" })
         { Steam(Registry.GetValue(key, "SteamPath", null) as string); Steam(Registry.GetValue(key, "InstallPath", null) as string); }
+        Steam(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam"));
+        foreach (string path in (Environment.GetEnvironmentVariable("WALLPAPER_ENGINE_WORKSHOP") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            AddRoot(path);
         foreach (string initial in steam.ToArray())
         {
             string vdf = System.IO.Path.Combine(initial, "steamapps", "libraryfolders.vdf");
@@ -213,7 +218,7 @@ internal static class Library
                 foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(vdf), "\"path\"\\s*\"((?:\\\\.|[^\"])*)\"", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
                     Steam(match.Groups[1].Value.Replace("\\\\", "\\"));
             }
-            catch (IOException ex) { warnings.Add("有一个 Steam 库暂时无法读取：" + ex.Message); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { warnings.Add("有一个 Steam 库暂时无法读取：" + ex.Message); }
         }
         var active = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (string lib in steam)
@@ -307,22 +312,30 @@ internal static class Library
     }
     private static SkinAsset? ReadProject(string file, Dictionary<string, List<string>> active, CancellationToken token)
     {
-        if (new FileInfo(file).Length > 1_000_000) return null;
+        if (new FileInfo(file).Length > 16_000_000) throw new JsonException("项目描述过大。");
         using var doc = JsonDocument.Parse(File.ReadAllText(file)); var root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object) throw new JsonException("壁纸项目描述必须是对象。");
         string Get(string key) => root.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
         string directory = System.IO.Path.GetDirectoryName(file)!;
         string type = Get("type").ToLowerInvariant(), original = ResolveProjectFile(directory, Get("file"));
+        if (type.Length == 0 && original.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) type = "scene";
         string preview = ResolveProjectFile(directory, Get("preview"));
         string title = Get("title"); if (title.Length == 0) title = System.IO.Path.GetFileName(directory);
         string kind = type is "scene" or "web" ? type : Library.KindFor(original);
+        bool HasPackage() => original.Length > 0 &&
+            (File.Exists(System.IO.Path.ChangeExtension(original, ".pkg")) || File.Exists(ResolveProjectFile(directory, "scene.pkg")));
         string problem = "";
         if (type == "application") { kind = "unsupported"; problem = "应用程序壁纸不作为皮肤运行。"; }
-        else if ((original.Length == 0 || !File.Exists(original)) && !(type is "scene" or "web" && File.Exists(ResolveProjectFile(directory, "scene.pkg")))) problem = "项目的原素材不存在，不能以封面代替。";
+        else if (!File.Exists(original) && !(kind is "scene" or "web" && HasPackage()))
+            problem = "项目的原素材不存在，不能以封面代替。";
         else if (kind.Length == 0) { kind = "unsupported"; problem = "此项目没有支持的图片、视频或可提取的原素材。"; }
         string desktop = active.TryGetValue(System.IO.Path.GetFullPath(directory), out var displays) ? string.Join("、", displays) : "";
         var result = new SkinAsset("wallpaper-" + Hash(file), title, kind, kind is "scene" or "web" ? file : original, preview, "Wallpaper Engine", 0, desktop, problem);
-        if (problem.Length == 0 && kind is "scene" or "web") result = result with { Problem = OfflineWallpaper.CheckAvailability(result, token) };
+        if (problem.Length == 0 && kind is "scene" or "web")
+        {
+            var reason = OfflineWallpaper.CheckAvailability(result, token);
+            if (reason.Length > 0) result = result with { Problem = reason + " 可用「生成离线视频」渲染此作品。" };
+        }
         return result;
     }
     private static string ResolveProjectFile(string root, string relative)
@@ -332,6 +345,7 @@ internal static class Library
         if (!path.StartsWith(System.IO.Path.GetFullPath(root) + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return "";
         for (var current = new DirectoryInfo(System.IO.Path.GetDirectoryName(path)!); current is not null && current.FullName.Length >= root.Length; current = current.Parent)
             if (current.Exists && current.Attributes.HasFlag(FileAttributes.ReparsePoint)) return "";
+        if (File.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) return "";
         return path;
     }
     private static void ReadDesktop(string file, Dictionary<string, List<string>> active)

@@ -120,6 +120,8 @@ private:
         com_ptr<IMFMediaType> desired; check_hresult(MFCreateMediaType(desired.put()));
         check_hresult(desired->SetGUID(MF_MT_MAJOR_TYPE,MFMediaType_Video)); check_hresult(desired->SetGUID(MF_MT_SUBTYPE,gpu?MFVideoFormat_NV12:MFVideoFormat_RGB32));
         check_hresult(reader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM,nullptr,desired.get()));
+        // The decoder may negotiate its final frame size only when the first sample arrives.
+        if (!ReadNext(true)) Fail("video_empty");
         com_ptr<IMFMediaType> actual; check_hresult(reader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM,actual.put()));
         UINT32 w = 0, h = 0; check_hresult(MFGetAttributeSize(actual.get(),MF_MT_FRAME_SIZE,&w,&h));
         if(gpu){
@@ -131,7 +133,6 @@ private:
             else check_hresult(MFGetStrideForBitmapInfoHeader(MFVideoFormat_RGB32.Data1,w,&stride));
             Create(w,h,nullptr); pixels.resize(static_cast<size_t>(w)*h*4);
         }
-        if (!ReadNext()) Fail("video_empty");
         Upload(nextSample.get()); nextSample = nullptr;
         ReadNext(); epoch = Clock::now();
     }
@@ -159,13 +160,13 @@ private:
         videoContext->VideoProcessorSetStreamColorSpace(videoProcessor.get(),0,&space);
         space.Nominal_Range=1;videoContext->VideoProcessorSetOutputColorSpace(videoProcessor.get(),&space);
     }
-    bool ReadNext() {
+    bool ReadNext(bool opening = false) {
         nextSample = nullptr;
         for (int i=0; i<60; ++i) {
             DWORD flags = 0;
             check_hresult(reader->ReadSample(MF_SOURCE_READER_FIRST_VIDEO_STREAM,0,nullptr,&flags,&nextTime,nextSample.put()));
             if (flags & MF_SOURCE_READERF_ERROR) Fail("video_decode");
-            if (flags & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED) {
+            if (!opening && (flags & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED)) {
                 com_ptr<IMFMediaType> actual; check_hresult(reader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_VIDEO_STREAM,actual.put()));
                 UINT32 w=0,h=0; check_hresult(MFGetAttributeSize(actual.get(),MF_MT_FRAME_SIZE,&w,&h));
                 if (w != width || h != height) Fail("video_format_changed");

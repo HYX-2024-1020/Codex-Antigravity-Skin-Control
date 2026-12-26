@@ -43,7 +43,16 @@ internal sealed class RenderLease : IAsyncDisposable
             request["introPath"] = settings.IntroPath;
             if (transient) { request["maxSeconds"] = settings.IntroSeconds + .1; request["introOnly"] = true; }
             progress?.Invoke("素材已读取，正在连接客户端并准备背景画面");
-            lease.native = await NativeSession.StartAsync(request, token);
+            try { lease.native = await NativeSession.StartAsync(request, token); }
+            catch (InvalidOperationException ex) when (ex.Message == NativeSession.VideoDecodeError && lease.Material.Kind == "video")
+            {
+                progress?.Invoke("正在生成兼容视频，首次转换可能需要几分钟");
+                var compatible = await MediaCompatibility.PrepareAsync(lease.Material, token, force: true);
+                if (compatible.Path == lease.Material.Path) throw;
+                lease.Material = compatible;
+                request["sourcePath"] = compatible.Path;
+                lease.native = await NativeSession.StartAsync(request, token);
+            }
             return lease;
         }
         catch { await lease.DisposeAsync(); throw; }

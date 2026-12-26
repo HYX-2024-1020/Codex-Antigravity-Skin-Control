@@ -25,7 +25,9 @@ internal static class SceneRecording
         if (!Path.IsPathFullyQualified(engine) || !File.Exists(engine) || Path.GetFileName(engine) is not ("wallpaper64.exe" or "wallpaper32.exe")) throw new InvalidOperationException("没有找到本机 Wallpaper Engine。静态原图仍可离线使用；生成动态副本需安装引擎并添加它的目录。");
         if (width < 2 || height < 2 || width > 4096 || height > 4096 || (long)width * height > 8847360 || seconds < 1 || seconds > 60) throw new ArgumentOutOfRangeException(nameof(width));
         using (var project = JsonDocument.Parse(await File.ReadAllTextAsync(asset.Path, token)))
-            if (project.RootElement.GetProperty("type").GetString()?.ToLowerInvariant() is not ("scene" or "web")) throw new InvalidOperationException("不运行应用程序类型的壁纸。");
+            if (project.RootElement.TryGetProperty("type", out var projectType)
+                ? projectType.GetString()?.ToLowerInvariant() is not ("scene" or "web")
+                : project.RootElement.GetProperty("file").GetString()?.EndsWith(".json", StringComparison.OrdinalIgnoreCase) != true) throw new InvalidOperationException("不运行应用程序类型的壁纸。");
         string title = "CGSS.Render." + Guid.NewGuid().ToString("N");
         NativeSession? guardian = null, recording = null;
         Process? launchedEngine = null;

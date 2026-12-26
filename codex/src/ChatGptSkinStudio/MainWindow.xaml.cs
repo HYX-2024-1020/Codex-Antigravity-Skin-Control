@@ -189,7 +189,7 @@ public partial class MainWindow : Window
             if (selected is null) { PreviewMessage.Text = "选择壁纸后查看实际画面。"; return; }
             var asset = selected;
             PreviewMessage.Text = asset.Usable ? asset.Kind is "scene" or "web" ? "正在从本地壁纸提取高清原素材，无需启动 Wallpaper Engine…" : "正在读取原素材…" : asset.Problem;
-            if (!asset.Usable) return;
+            if (!asset.Usable) { ResolutionText.Text = "原素材不可直接读取"; return; }
             ClientWindow? target = PreviewMode.SelectedIndex == 1 ? DesktopClient.Find() : null;
             if (target?.Minimized == true) target = null;
             if (PreviewMode.SelectedIndex == 1 && target is null) { PreviewMessage.Text = "恢复官方客户端窗口后可预览全局效果。原始壁纸预览仍可使用。"; return; }
@@ -549,7 +549,7 @@ public partial class MainWindow : Window
     }
     private async void Import_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Title = "导入原始图片或视频", Filter = "图片和视频|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.mp4;*.m4v;*.wmv|图片|*.png;*.jpg;*.jpeg;*.bmp;*.gif|视频|*.mp4;*.m4v;*.wmv", Multiselect = true, CheckFileExists = true };
+        var dialog = new OpenFileDialog { Title = "导入原始图片或视频", Filter = "图片和视频|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp;*.avif;*.tif;*.tiff;*.mp4;*.m4v;*.wmv;*.webm;*.mkv;*.mov;*.avi;*.ogv;*.mpeg;*.mpg;*.m2ts;*.ts;*.flv", Multiselect = true, CheckFileExists = true };
         if (dialog.ShowDialog(this) != true) return;
         ImportButton.IsEnabled = false;
         try

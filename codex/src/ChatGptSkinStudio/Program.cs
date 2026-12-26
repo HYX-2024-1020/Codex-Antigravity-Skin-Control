@@ -36,6 +36,15 @@ internal static class Program
             if (args.Length >= 3 && args[0] == "--inspect-wallpaper") return InspectAsync(args[1], args[2], true).GetAwaiter().GetResult();
             if (args.Length >= 3 && args[0] == "--inspect-media") return InspectAsync(args[1], args[2], false).GetAwaiter().GetResult();
             if (args.Length >= 3 && args[0] == "--extract-wallpaper") return ExtractAsync(args[1], args[2]).GetAwaiter().GetResult();
+            if (args.Length == 2 && args[0] == "--engine-inventory")
+            {
+                var library = Library.Scan(new Preferences { Directories = LocalStore.Load().Directories }, CancellationToken.None);
+                var projects = library.Items.Where(i => i.Origin == "Wallpaper Engine");
+                File.WriteAllText(args[1], JsonSerializer.Serialize(projects));
+                return 0;
+            }
+            if (args.Length == 3 && args[0] is "--engine-media" or "--engine-record")
+                return EngineMediaAsync(args[1], args[2], args[0] == "--engine-record").GetAwaiter().GetResult();
             if (args.Length >= 2 && args[0] == "--library-inventory")
             {
                 var result = Library.Scan(LocalStore.Load(), CancellationToken.None);
@@ -59,7 +68,7 @@ internal static class Program
     {
         var client = DesktopClient.Find() ?? throw new InvalidOperationException("没有找到可见的官方客户端主窗口。");
         client = await DesktopClient.RestoreForApplyAsync(client, CancellationToken.None);
-        string kind = Path.GetExtension(source).Equals(".mp4", StringComparison.OrdinalIgnoreCase) ? "video" : "image";
+        string kind = Library.KindFor(source);
         var request = NativeSession.RequestFor(client, kind, source);
         var settings = LocalStore.Load(); request["fit"] = settings.Fit; request["dim"] = settings.Dim; request["surface"] = settings.Surface;
         request["glassOpacity"] = settings.GlassOpacity; request["glassBlur"] = settings.GlassBlur;
@@ -84,6 +93,26 @@ internal static class Program
             await File.WriteAllTextAsync(report, JsonSerializer.Serialize(new { asset.Title, asset.Kind, Material = material, Session = session.DirectoryPath, State = session.ReadState() }));
             return 0;
     }
+    private static async Task<int> EngineMediaAsync(string id, string report, bool record)
+    {
+        var library = Library.Scan(new Preferences { Directories = LocalStore.Load().Directories }, CancellationToken.None);
+        var asset = library.Items.FirstOrDefault(i => i.Origin == "Wallpaper Engine" && i.Id == id)
+            ?? throw new InvalidOperationException("作品已移动，请重新扫描。");
+        if (record)
+        {
+            var recorded = await SceneRecording.CreateAsync(asset, library.Engine, 1920, 1080, 10, null, CancellationToken.None);
+            var directory = Path.Combine(LocalStore.Root, "engine-recordings");
+            Directory.CreateDirectory(directory);
+            string path = Path.Combine(directory, id + ".mp4");
+            try { File.Move(recorded.Path, path, true); }
+            finally { LocalStore.DeleteImport(recorded); }
+            asset = recorded with { Path = path };
+        }
+        var media = await OfflineWallpaper.ResolveAsync(asset, CancellationToken.None);
+        await File.WriteAllTextAsync(report, JsonSerializer.Serialize(media));
+        return 0;
+    }
+
     private static async Task<int> ExtractAsync(string project, string report)
     {
         var library = Library.Scan(LocalStore.Load(), CancellationToken.None);
