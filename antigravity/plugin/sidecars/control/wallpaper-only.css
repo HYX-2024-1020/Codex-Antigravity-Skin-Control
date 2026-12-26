@@ -11,44 +11,133 @@ html[data-ag-wallpaper="on"] [data-tiling-pane] > [data-pane-id]:not([data-has-b
 
 html[data-ag-wallpaper="on"] [data-side-panel-body],
 html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"] {
-  background-color: color-mix(in srgb, var(--background) 72%, transparent) !important;
+  background-color: color-mix(in srgb, var(--background) 68%, transparent) !important;
 }
 
-/* DSH wallpaper appearance */
+/* ==========================================================================
+   Obsidian Prism × Starlight Amethyst Appearance Tokens
+   Harmonized with live video wallpaper — restrained, airy, zero harsh neon.
+   ========================================================================== */
 html[data-ag-wallpaper="on"] {
-  --ag-dsh-accent: #67DCE7;
-  --ag-dsh-tint: #0d1524;
-  --ag-dsh-border-color: rgb(255 255 255 / var(--ag-dsh-border, 35%));
-  --ag-dsh-frost: 9px;
-  --ag-dsh-glass: color-mix(in srgb, var(--ag-dsh-tint) var(--ag-dsh-sidebar-opacity, 28.56%), transparent);
-  --ag-dsh-composer-glass: rgb(255 255 255 / var(--ag-dsh-composer-opacity, 19%));
-  --primary: var(--ag-dsh-accent) !important;
-  --primary-foreground: #0d1524 !important;
+  --ag-dsh-accent: #b89cff;
+  --ag-dsh-tint: #141126;
+  --ag-dsh-border-color: rgb(255 255 255 / var(--ag-dsh-border, 24%));
+  --ag-dsh-frost: 12px;
+  --ag-dsh-glass: color-mix(in srgb, var(--ag-dsh-tint) var(--ag-dsh-sidebar-opacity, 23%), transparent);
+  --ag-dsh-composer-glass: color-mix(in srgb, var(--ag-dsh-tint) 22%, rgb(255 255 255 / var(--ag-dsh-composer-opacity, 16%)));
+
+  /* Prism derived semantic surface & border tokens */
+  --prism-accent: var(--ag-dsh-accent, #b89cff);
+  --prism-rose: color-mix(in srgb, var(--prism-accent) 44%, #f2b4d8);
+  --prism-ice: color-mix(in srgb, var(--prism-accent) 46%, #9ec8ff);
+  --prism-tint: var(--ag-dsh-tint, #141126);
+  --prism-fill: color-mix(in srgb, var(--prism-accent) 14%, transparent);
+  --prism-fill-hover: color-mix(in srgb, var(--prism-accent) 22%, rgb(255 255 255 / 0.04));
+  --prism-border: color-mix(in srgb, var(--prism-accent) 42%, rgb(255 255 255 / 0.14));
+  --prism-border-soft: color-mix(in srgb, var(--prism-accent) 20%, rgb(255 255 255 / 0.11));
+  --prism-hairline: rgb(255 255 255 / 0.10);
+  --prism-text: rgb(246 243 255 / 0.94);
+  --prism-text-muted: rgb(216 211 236 / 0.74);
+  --prism-text-faint: rgb(186 180 214 / 0.56);
+
+  --primary: var(--prism-accent) !important;
+  --primary-foreground: #141126 !important;
   --border: var(--ag-dsh-border-color);
-  --ring: var(--ag-dsh-accent);
+  --ring: var(--prism-accent);
+}
+
+/* ==========================================================================
+   1. Left Sidebar Shell — Obsidian Prism Ultra-Compact Floating Rail
+   Supports dragging narrower than native min-width (down to 148px) via
+   --ag-left-sidebar-width, with refined micro typography and minimal chrome.
+   ========================================================================== */
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] > div:first-child[style*="min(256px"] {
+  max-width: var(--ag-left-sidebar-width, 188px);
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] > div:first-child[style*="min(256px"] > div {
+  max-width: var(--ag-left-sidebar-width, 188px) !important;
+  min-width: 0 !important;
+}
+html[data-ag-wallpaper="on"][data-ag-left-narrow="on"] [data-testid="sidebar-split"] > div:first-child:not([style*="width: 0px"]):not([style*="width:0px"]) {
+  width: var(--ag-left-sidebar-width, 188px) !important;
+  min-width: 148px !important;
+  max-width: var(--ag-left-sidebar-width, 188px) !important;
+  flex-basis: var(--ag-left-sidebar-width, 188px) !important;
+}
+html[data-ag-wallpaper="on"][data-ag-left-narrow="on"] [data-testid="sidebar-split"] > div:first-child:not([style*="width: 0px"]):not([style*="width:0px"]) > div {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
 }
 
 html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] .bg-sidebar:has([data-testid="sidebar-navigation-items"]),
 html[data-ag-wallpaper="on"] [data-side-panel-body] {
   background-color: var(--ag-dsh-glass) !important;
-  backdrop-filter: blur(var(--ag-dsh-sidebar-frost, var(--ag-dsh-frost)));
+  backdrop-filter: blur(var(--ag-dsh-sidebar-frost, var(--ag-dsh-frost))) saturate(145%);
+  -webkit-backdrop-filter: blur(var(--ag-dsh-sidebar-frost, var(--ag-dsh-frost))) saturate(145%);
 }
+
 html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] .bg-sidebar:has([data-testid="sidebar-navigation-items"]) {
-  border-radius: 0 var(--ag-dsh-left-radius, 20px) var(--ag-dsh-left-radius, 20px) 0;
-  box-shadow: inset -1px 0 var(--ag-dsh-border-color);
+  /* Slimmer floating dock geometry — lets wallpaper & chat breathe */
+  margin: 4px 2px 4px 4px !important;
+  width: calc(100% - 6px) !important;
+  height: calc(100% - 8px) !important;
+  min-width: 0 !important;
+  padding-bottom: 4px !important;
+  border-radius: min(var(--ag-dsh-left-radius, 13px), 14px) !important;
+  background-image: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--prism-accent) 9%, transparent) 0%,
+    transparent 34%,
+    color-mix(in srgb, var(--prism-rose) 5%, transparent) 100%
+  ) !important;
+  border: 1px solid var(--prism-border-soft) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.13),
+    0 10px 28px -12px rgb(6 4 18 / 0.50) !important;
+  overflow: hidden;
 }
-html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] .bg-sidebar:has([data-testid="sidebar-navigation-items"]) .bg-sidebar {
+
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] .bg-sidebar:has([data-testid="sidebar-navigation-items"]) .bg-sidebar:not(:has(> [data-testid="section-header"])) {
   background-color: transparent !important;
 }
+
 html[data-ag-wallpaper="on"] [data-side-panel-body] {
-  border-radius: var(--ag-dsh-right-radius, 20px) 0 0 var(--ag-dsh-right-radius, 20px);
-  box-shadow: inset 1px 0 var(--ag-dsh-border-color);
+  border-radius: min(var(--ag-dsh-right-radius, 16px), 18px) 0 0 min(var(--ag-dsh-right-radius, 16px), 18px);
+  box-shadow:
+    inset 1px 0 0 var(--prism-border-soft),
+    inset 0 1px 0 rgb(255 255 255 / 0.10),
+    -8px 0 28px -12px rgb(6 4 18 / 0.45);
+}
+
+/* Keep MCP App / Codex Monitor right-side & overlay iframe slots completely transparent */
+html[data-ag-wallpaper="on"] [data-testid="mcp-app-frame-slot"],
+html[data-ag-wallpaper="on"] [data-testid="mcp-app-view"],
+html[data-ag-wallpaper="on"] [data-testid="sidecar-iframe-slot"],
+html[data-ag-wallpaper="on"] [data-testid="mcp-app-frame-slot"] > div,
+html[data-ag-wallpaper="on"] [data-side-panel-body] > div:has(iframe) {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+/* CRITICAL: iframe color-scheme MUST match document color-scheme so Chromium renders a transparent compositor surface */
+html[data-ag-wallpaper="on"] [data-testid="mcp-app-view"] {
+  color-scheme: inherit !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="mcp-app-frame-slot"] {
+  border-radius: 14px !important;
+  border: 1px solid var(--prism-border-soft) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.13),
+    0 14px 36px -12px rgb(6 4 18 / 0.52) !important;
+  overflow: hidden;
 }
 
 html[data-ag-wallpaper="on"] [data-testid="agent-input-box"] .surface-composer {
   background: var(--ag-dsh-composer-glass) !important;
-  backdrop-filter: blur(var(--ag-dsh-frost));
-  box-shadow: inset 0 0 0 1px var(--ag-dsh-border-color);
+  backdrop-filter: blur(var(--ag-dsh-frost)) saturate(135%);
+  box-shadow:
+    inset 0 0 0 1px var(--prism-border-soft),
+    inset 0 1px 0 rgb(255 255 255 / 0.14);
 }
 html[data-ag-wallpaper="on"] [data-testid="agent-input-box"] .surface-composer-card {
   background: transparent !important;
@@ -57,18 +146,470 @@ html[data-ag-wallpaper="on"] [data-testid="agent-input-box"] .surface-composer-c
 html[data-ag-wallpaper="on"] [data-testid="agent-input-box"] [contenteditable][data-placeholder]::before,
 html[data-ag-wallpaper="on"] [data-testid="agent-input-box"] [data-placeholder].is-empty::before,
 html[data-ag-wallpaper="on"] [data-main-content-body] a[href]:not([role="button"]) {
-  color: var(--ag-dsh-accent);
+  color: var(--prism-accent);
 }
 
 html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] [data-testid="conversation-list-sidebar"] {
   background-color: transparent !important;
-}
-html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] [data-testid="section-header"] h2,
-html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] [data-testid="project-header"] svg {
-  color: var(--ag-dsh-accent);
+  padding-inline: 4px !important;
 }
 html[data-ag-wallpaper="on"] :is(#ag-wallpaper-video, #ag-wallpaper-img) {
   transform: none !important;
+}
+
+/* ==========================================================================
+   2. Top-Left Chrome Compression — Ultra-Slim Header Bar
+   ========================================================================== */
+html[data-ag-wallpaper="on"] .agy-inset-shell > div.absolute.left-0.top-0 {
+  height: 32px !important;
+  padding-top: 2px !important;
+}
+html[data-ag-wallpaper="on"] .agy-inset-shell > div.absolute.left-0.top-0 > div {
+  padding-left: 7px !important;
+  gap: 1px !important;
+}
+html[data-ag-wallpaper="on"] .agy-inset-shell > div.absolute.left-0.top-0 button {
+  height: 22px !important;
+  border-radius: 6px !important;
+  border: 1px solid transparent !important;
+  color: var(--prism-text-muted) !important;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease !important;
+}
+html[data-ag-wallpaper="on"] .agy-inset-shell > div.absolute.left-0.top-0 button:not([data-testid="app-logo-menu-trigger"]) {
+  width: 22px !important;
+}
+html[data-ag-wallpaper="on"] .agy-inset-shell > div.absolute.left-0.top-0 button svg {
+  width: 13px !important;
+  height: 13px !important;
+}
+html[data-ag-wallpaper="on"] .agy-inset-shell > div.absolute.left-0.top-0 button[data-testid="app-logo-menu-trigger"] {
+  margin-inline: 0 1px !important;
+  padding-inline: 3px 1px !important;
+}
+html[data-ag-wallpaper="on"] .agy-inset-shell > div.absolute.left-0.top-0 button:hover {
+  background: var(--prism-fill) !important;
+  border-color: var(--prism-border) !important;
+  color: var(--prism-text) !important;
+}
+
+/* Trim the top spacer slot inside the floating rail (36px -> 30px) */
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] .bg-sidebar:has([data-testid="sidebar-navigation-items"]) > div:first-child {
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 !important;
+  border-bottom: 1px solid var(--prism-hairline);
+  background: color-mix(in srgb, var(--prism-tint) 14%, transparent);
+}
+
+/* ==========================================================================
+   3. Ultra-Compact Prism Action Dock — Slim New Conversation + Micro Icon Strip
+   ========================================================================== */
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] .bg-sidebar:has([data-testid="sidebar-navigation-items"]) > div:has(> [data-testid="sidebar-navigation-items"]) {
+  padding: 5px 5px 0 !important;
+}
+
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(36px, 1fr)) !important;
+  gap: 4px !important;
+}
+
+/* Primary Action: New Conversation — sleek compact bar */
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] > [data-testid="new-conversation-button"] {
+  grid-column: 1 / -1 !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 7px !important;
+  gap: 5px !important;
+  border-radius: 7px !important;
+  font-size: 11.5px !important;
+  font-weight: 560 !important;
+  letter-spacing: 0.01em;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--prism-accent) 18%, color-mix(in srgb, var(--prism-tint) 40%, transparent)),
+    color-mix(in srgb, var(--prism-rose) 10%, color-mix(in srgb, var(--prism-tint) 36%, transparent))
+  ) !important;
+  border: 1px solid var(--prism-border) !important;
+  color: var(--prism-text) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 2px 8px -5px color-mix(in srgb, var(--prism-accent) 36%, rgb(0 0 0 / 0.4)) !important;
+  transition: transform 150ms cubic-bezier(.22, 1, .36, 1),
+              background 150ms ease,
+              border-color 150ms ease,
+              box-shadow 150ms ease !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] > [data-testid="new-conversation-button"]:hover {
+  transform: translateY(-0.5px);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--prism-accent) 28%, color-mix(in srgb, var(--prism-tint) 38%, transparent)),
+    color-mix(in srgb, var(--prism-rose) 16%, color-mix(in srgb, var(--prism-tint) 35%, transparent))
+  ) !important;
+  border-color: color-mix(in srgb, var(--prism-accent) 70%, white) !important;
+  color: #ffffff !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] > [data-testid="new-conversation-button"] svg {
+  width: 12.5px !important;
+  height: 12.5px !important;
+  color: var(--prism-accent) !important;
+  flex-shrink: 0;
+}
+html[data-ag-wallpaper="on"] [data-testid="new-conversation-shortcut"] {
+  background: rgb(255 255 255 / 0.08) !important;
+  border: 1px solid rgb(255 255 255 / 0.14) !important;
+  border-radius: 4px !important;
+  font-size: 9.5px !important;
+  padding: 0 3px !important;
+  color: var(--prism-text-muted) !important;
+}
+
+/* Secondary Navigation Ribbon Tiles (Automations / Plugins / Monitor & pinned plugins) */
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] > [data-testid="automations-button"],
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] > div:has(> [data-testid="plugins-button"]),
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] [data-testid="plugin-sidebar-sortable-item"] {
+  min-width: 0 !important;
+  position: relative;
+}
+
+html[data-ag-wallpaper="on"] body:not(.theme-light) [data-testid="sidebar-navigation-items"] :is(
+  [data-testid="automations-button"],
+  [data-testid="plugins-button"],
+  [data-testid="plugin-sidebar-sortable-item"] a,
+  [data-testid="plugin-sidebar-sortable-item"] button.agy-button-custom
+) {
+  height: 23px !important;
+  min-height: 23px !important;
+  padding: 0 4px !important;
+  justify-content: center !important;
+  gap: 0 !important;
+  border-radius: 6px !important;
+  background: rgb(255 255 255 / 0.04) !important;
+  border: 1px solid var(--prism-hairline) !important;
+  color: var(--prism-text-muted) !important;
+  box-shadow: none !important;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease !important;
+}
+
+/* Hide truncated long English text inside compact ribbon icon tiles */
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] :is(
+  [data-testid="automations-button"],
+  [data-testid="plugins-button"],
+  [data-testid="plugin-sidebar-sortable-item"] a,
+  [data-testid="plugin-sidebar-sortable-item"] button.agy-button-custom
+) > span.truncate {
+  display: none !important;
+}
+
+/* Keep icons crisp and compact inside each Prism tile */
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] :is(
+  [data-testid="automations-button"],
+  [data-testid="plugins-button"]
+) svg {
+  width: 13px !important;
+  height: 13px !important;
+}
+
+/* Keep hover quick-actions tucked neatly in corner without blocking tile click */
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] > div:has(> [data-testid="plugins-button"]) > div.absolute,
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] [data-testid="plugin-sidebar-sortable-item"] div.absolute {
+  right: 2px !important;
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] > div:has(> [data-testid="plugins-button"]):hover > div.absolute,
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] [data-testid="plugin-sidebar-sortable-item"]:hover div.absolute {
+  opacity: 0.92;
+  transform: scale(0.92);
+}
+
+/* Prism Border & Filled hover glow on ribbon tiles */
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] :is(
+  [data-testid="automations-button"],
+  [data-testid="plugins-button"],
+  [data-testid="plugin-sidebar-sortable-item"] a,
+  [data-testid="plugin-sidebar-sortable-item"] button.agy-button-custom
+):hover {
+  background: var(--prism-fill-hover) !important;
+  border-color: var(--prism-border) !important;
+  color: #ffffff !important;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    0 4px 12px -6px color-mix(in srgb, var(--prism-accent) 48%, rgb(0 0 0 / 0.5)) !important;
+}
+
+/* Subtle floating CSS labels on hover for the 3 core ribbon tiles */
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] :is(
+  [data-testid="automations-button"],
+  div:has(> [data-testid="plugins-button"]),
+  [data-testid="plugin-sidebar-sortable-item"]
+)::after {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 5px);
+  transform: translateX(-50%) translateY(-2px);
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--prism-tint) 92%, #0a0816);
+  border: 1px solid var(--prism-border);
+  color: var(--prism-text);
+  font-size: 10.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 45;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.45);
+  transition: opacity 130ms ease, transform 130ms ease;
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] [data-testid="automations-button"]::after {
+  content: "Automations";
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] > div:has(> [data-testid="plugins-button"])::after {
+  content: "Plugins";
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] [data-testid="plugin-sidebar-sortable-item"]:has([data-entry-key*="codex-monitor"])::after {
+  content: "Monitor";
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-navigation-items"] :is(
+  [data-testid="automations-button"],
+  div:has(> [data-testid="plugins-button"]),
+  [data-testid="plugin-sidebar-sortable-item"]:has([data-entry-key*="codex-monitor"])
+):hover::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Tighten vertical gaps between nav dock, divider, and conversation list */
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] .bg-sidebar:has([data-testid="sidebar-navigation-items"]) > div.h-px {
+  margin: 6px 8px 3px !important;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--prism-border-soft) 30%,
+    color-mix(in srgb, var(--prism-accent) 34%, rgb(255 255 255 / 0.14)) 50%,
+    var(--prism-border-soft) 70%,
+    transparent 100%
+  ) !important;
+  opacity: 0.85;
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] .bg-sidebar:has([data-testid="sidebar-navigation-items"]) > div:has([data-testid="conversation-list-sidebar"]) {
+  padding-block: 3px 2px !important;
+}
+
+/* ==========================================================================
+   4. Obsidian Prism File Explorer — Weightless Section Headers, Smaller Type,
+      Fine Indentation Guides & Border+Filled Active Highlight
+   ========================================================================== */
+/* Sticky section headers (Projects / Conversations) — lightweight airy frost strip */
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] .bg-sidebar:has([data-testid="sidebar-navigation-items"]) [data-testid="conversation-list-sidebar"] > div > div:has(> [data-testid="section-header"]) {
+  z-index: 30 !important;
+  background-color: color-mix(in srgb, var(--prism-tint) 62%, transparent) !important;
+  background-image: none !important;
+  backdrop-filter: blur(14px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+  border-radius: 5px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--prism-hairline) !important;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+html[data-ag-wallpaper="on"] body.theme-light [data-testid="sidebar-split"] .bg-sidebar:has([data-testid="sidebar-navigation-items"]) [data-testid="conversation-list-sidebar"] > div > div:has(> [data-testid="section-header"]) {
+  background-color: rgb(247 245 255 / 0.88) !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] [data-testid="section-header"] > div {
+  padding-inline: 5px 2px !important;
+  padding-block: 1px !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] [data-testid="section-header"] h2 {
+  color: color-mix(in srgb, var(--prism-accent) 68%, var(--prism-text-muted)) !important;
+  font-size: 9.5px !important;
+  font-weight: 650 !important;
+  letter-spacing: 0.09em !important;
+  text-transform: uppercase;
+  gap: 4px !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] [data-testid="section-header"] h2::before {
+  display: none !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] [data-testid="section-header"] button.agy-button-icon-sm {
+  width: 20px !important;
+  height: 20px !important;
+  border-radius: 5px !important;
+  color: var(--prism-text-muted) !important;
+  transition: background 140ms ease, color 140ms ease !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] [data-testid="section-header"] button.agy-button-icon-sm:hover {
+  background: var(--prism-fill) !important;
+  color: #ffffff !important;
+}
+
+/* Project folder rows — compact micro typography */
+html[data-ag-wallpaper="on"] body:not(.theme-light) [data-testid="sidebar-split"] [data-testid="project-header"] {
+  border-radius: 6px !important;
+  padding-inline: 5px !important;
+  padding-block: 3px !important;
+  min-height: 24px !important;
+  gap: 5px !important;
+  color: var(--prism-text) !important;
+  font-size: 11.5px !important;
+  font-weight: 540 !important;
+  line-height: 1.3 !important;
+  border: 1px solid transparent !important;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] [data-testid="project-header"]:hover {
+  background: rgb(255 255 255 / 0.06) !important;
+  border-color: var(--prism-hairline) !important;
+  color: #ffffff !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] [data-testid="project-header"] svg {
+  width: 13px !important;
+  height: 13px !important;
+  flex-shrink: 0;
+  color: var(--prism-accent) !important;
+  opacity: 0.9;
+  filter: none;
+}
+/* Prism Colored Folders cycling palette — soft lilac / starlight blue / sakura / mint / warm gold */
+html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"] > div > div:nth-child(5n+2) [data-testid="project-header"] svg {
+  color: #c4b5fd !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"] > div > div:nth-child(5n+3) [data-testid="project-header"] svg {
+  color: #9ec5ff !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"] > div > div:nth-child(5n+4) [data-testid="project-header"] svg {
+  color: #f0b6e4 !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"] > div > div:nth-child(5n+5) [data-testid="project-header"] svg {
+  color: #9be8c8 !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"] > div > div:nth-child(5n+1) [data-testid="project-header"] svg {
+  color: #f6cf8a !important;
+}
+
+/* Nested conversation rows — tighter tree indent + crisp micro type */
+html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"] > div > div.pl-5 {
+  padding-left: 10px !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"] > div > div.pl-5::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgb(255 255 255 / 0.11);
+  pointer-events: none;
+  transition: background 150ms ease, box-shadow 150ms ease;
+}
+html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"] > div > div.pl-5:hover::before {
+  background: color-mix(in srgb, var(--prism-accent) 42%, rgb(255 255 255 / 0.14));
+}
+html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"] > div > div.pl-5:has([data-selected="true"])::before {
+  width: 1.5px;
+  background: linear-gradient(180deg, var(--prism-accent), var(--prism-rose));
+  box-shadow: 0 0 5px color-mix(in srgb, var(--prism-accent) 60%, transparent);
+}
+
+html[data-ag-wallpaper="on"] body:not(.theme-light) [data-testid="conversation-row-sidebar"] {
+  border-radius: 6px !important;
+  padding-inline: 5px !important;
+  padding-block: 3px !important;
+  min-height: 23px !important;
+  gap: 4px !important;
+  border: 1px solid transparent !important;
+  font-size: 11px !important;
+  line-height: 1.3 !important;
+  color: rgb(232 228 248 / 0.80) !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  --row-bg: transparent !important;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="conversation-row-sidebar"]:hover {
+  background: rgb(255 255 255 / 0.065) !important;
+  border-color: var(--prism-hairline) !important;
+  color: #ffffff !important;
+}
+/* Prism Signature "Border & Filled" active item */
+html[data-ag-wallpaper="on"] [data-testid="conversation-row-sidebar"][data-selected="true"],
+html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"] [aria-current="page"] {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--prism-accent) 20%, color-mix(in srgb, var(--prism-tint) 36%, transparent)) 0%,
+    color-mix(in srgb, var(--prism-rose) 9%, color-mix(in srgb, var(--prism-tint) 26%, transparent)) 100%
+  ) !important;
+  border-color: var(--prism-border) !important;
+  color: #ffffff !important;
+  font-weight: 560 !important;
+  box-shadow:
+    inset 2px 0 0 var(--prism-accent),
+    inset 0 1px 0 rgb(255 255 255 / 0.12) !important;
+}
+
+/* Subtle timestamp pill polish */
+html[data-ag-wallpaper="on"] [data-testid="conversation-row-sidebar"] span:last-child {
+  font-size: 9.5px !important;
+  color: var(--prism-text-faint);
+}
+html[data-ag-wallpaper="on"] [data-testid="conversation-row-sidebar"][data-selected="true"] span:last-child {
+  color: color-mix(in srgb, var(--prism-accent) 70%, #ffffff);
+}
+
+/* Sleek micro scrollbar */
+html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"]::-webkit-scrollbar {
+  width: 4px;
+}
+html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"]::-webkit-scrollbar-track {
+  background: transparent;
+}
+html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"]::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--prism-accent) 28%, rgb(255 255 255 / 0.12));
+  border-radius: 999px;
+}
+html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"]::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--prism-accent) 55%, rgb(255 255 255 / 0.22));
+}
+
+/* ==========================================================================
+   5. Bottom Settings Bar — Compact Prism Pill (Clears Left Neko Pet Gracefully)
+   ========================================================================== */
+html[data-ag-wallpaper="on"] [data-testid="sidebar-split"] .bg-sidebar:has([data-testid="sidebar-navigation-items"]) > div:has([data-testid="settings-button"]) {
+  padding: 3px 5px 1px !important;
+}
+html[data-ag-wallpaper="on"] body:not(.theme-light) [data-testid="settings-button"] {
+  height: 23px !important;
+  min-height: 23px !important;
+  padding: 0 8px !important;
+  gap: 5px !important;
+  border-radius: 6px !important;
+  font-size: 11px !important;
+  background: rgb(255 255 255 / 0.04) !important;
+  border: 1px solid var(--prism-hairline) !important;
+  color: var(--prism-text-muted) !important;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease !important;
+}
+html[data-ag-wallpaper="on"] body:not(.theme-light) [data-testid="settings-button"] svg {
+  width: 12.5px !important;
+  height: 12.5px !important;
+}
+html[data-ag-wallpaper="on"] [data-testid="settings-button"]:hover {
+  background: var(--prism-fill-hover) !important;
+  border-color: var(--prism-border) !important;
+  color: #ffffff !important;
+}
+/* When Neko desktop pet sits at bottom-left, compact Settings into a clean right-docked pill */
+html[data-ag-wallpaper="on"] body:has(#gemini-neko-pet-root.is-left) [data-testid="settings-button"] {
+  container-type: normal !important;
+  width: auto !important;
+  flex-grow: 0 !important;
+  margin-left: auto !important;
+  padding: 0 8px !important;
+  white-space: nowrap !important;
 }
 
 /* Glass title bar */
@@ -76,7 +617,7 @@ html[data-ag-wallpaper="on"] .agy-shell > .bg-sidebar:has([data-testid="title-me
   position: relative;
   background-color: var(--ag-dsh-glass) !important;
   backdrop-filter: blur(var(--ag-dsh-frost));
-  box-shadow: inset 0 -1px var(--ag-dsh-border-color);
+  box-shadow: inset 0 -1px var(--prism-hairline);
 }
 html[data-ag-wallpaper="on"] .agy-shell > .bg-sidebar:has([data-testid="title-menu-bar"]):has([data-testid="title-menu-bar-option"]) {
   z-index: 51;
@@ -85,14 +626,13 @@ html[data-ag-wallpaper="on"] [data-testid="title-menu-bar"] {
   background-color: transparent !important;
 }
 html[data-ag-wallpaper="on"] [data-testid="title-menu-bar-item"] {
-  color: #f0f4ff;
+  color: #f4f1ff;
 }
 
 /* Chat scroll fade over wallpaper */
 html[data-ag-wallpaper="on"] .relative:has([data-testid="autoscroll-viewport"]) > .absolute.bottom-0.pointer-events-none.left-4[style*="linear-gradient"] {
   background: none !important;
 }
-
 
 /* Keep the chat lane transparent when the embedded browser is open. */
 html[data-ag-wallpaper="on"] [data-has-browser-hole="true"] .browser-hole-opaque:has([data-testid="conversation-view"]),
@@ -109,16 +649,14 @@ html[data-ag-wallpaper="on"] [data-testid="autoscroll-viewport"]:has([data-testi
   isolation: auto;
 }
 html[data-ag-wallpaper="on"] [data-testid="user-message-bubble"] {
-  background-color: color-mix(in srgb, var(--ag-dsh-tint) var(--ag-dsh-chat-opacity, 19%), transparent) !important;
-  backdrop-filter: blur(var(--ag-dsh-frost));
-  box-shadow: inset 0 0 0 1px var(--ag-dsh-border-color);
+  background-color: color-mix(in srgb, var(--ag-dsh-tint) var(--ag-dsh-chat-opacity, 18%), transparent) !important;
+  backdrop-filter: blur(var(--ag-dsh-frost)) saturate(135%);
+  box-shadow: inset 0 0 0 1px var(--prism-border-soft);
 }
 
-html[data-ag-wallpaper="on"] [data-testid="conversation-list-sidebar"] [aria-current="page"] {
-  background-color: color-mix(in srgb, var(--ag-dsh-accent) 13%, var(--ag-dsh-glass)) !important;
-}
-
-html[data-ag-wallpaper="on"] .agy-shell div:has(> button[data-testid="toggle-aux-sidebar"]) {
+html[data-ag-wallpaper="on"] .agy-shell div:has(> button[data-testid="toggle-aux-sidebar"]),
+html[data-ag-wallpaper="on"] [data-testid="window-controls-reserve"],
+html[data-ag-wallpaper="on"] .agy-inset-shell > .absolute.right-0 [class*="shell-canvas"] {
   background-color: transparent !important;
 }
 
@@ -137,12 +675,11 @@ html[data-ag-wallpaper="on"] [data-testid="agent-input-box"] .agy-composer-foote
   height: 26px;
 }
 
-
 /* macOS puts the title controls in each pane instead of the Windows menu bar. */
 html[data-ag-wallpaper="on"][data-ag-platform="mac"] .shrink-0:has(> div > [data-testid="pane-titlebar-toolbar"]) {
   background: var(--ag-dsh-glass) !important;
   backdrop-filter: blur(var(--ag-dsh-frost));
-  box-shadow: inset 0 -1px var(--ag-dsh-border-color);
+  box-shadow: inset 0 -1px var(--prism-hairline);
 }
 html[data-ag-wallpaper="on"][data-ag-platform="mac"] [data-testid="pane-titlebar-toolbar"],
 html[data-ag-wallpaper="on"][data-ag-platform="mac"] [data-testid="pane-titlebar-toolbar"] div:has(> button[data-testid="titlebar-more-actions"]),

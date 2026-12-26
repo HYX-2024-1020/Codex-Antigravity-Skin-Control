@@ -910,7 +910,8 @@
       }
     };
 
-    const appearanceDefaults = {"border": 35, "transparency": 40, "blur": 9, "fidelity": 20, "chatFidelity": 0, "tint": "#0d1524", "accent": "#67dce7", "chatColor": "#ffffff", "sidebarGlass": true, "leftRadius": 20, "rightRadius": 20};
+    const appearanceDefaults = {"border": 24, "transparency": 48, "blur": 12, "fidelity": 16, "chatFidelity": 0, "tint": "#141126", "accent": "#b89cff", "chatColor": "#ffffff", "sidebarGlass": true, "leftRadius": 16, "rightRadius": 16};
+    state.tray = { closeToTray: true };
     const appearanceFields = [
       ["border", "边框", 100, "%"],
       ["transparency", "玻璃透明度", 100, "%"],
@@ -955,6 +956,22 @@
       document.getElementById("appearance-controls").append(group);
       return sync;
     });
+    const trayGroup = document.createElement("label");
+    trayGroup.className = "control-group";
+    trayGroup.style.display = "block";
+    const trayHeading = document.createElement("span");
+    trayHeading.className = "control-label-row";
+    trayHeading.textContent = "关闭窗口缩到系统托盘（右键退出）";
+    const trayInput = document.createElement("input");
+    trayInput.type = "checkbox";
+    const syncTrayControl = () => { trayInput.checked = state.tray?.closeToTray !== false; };
+    trayInput.addEventListener("input", () => {
+      state.tray = Object.assign({ closeToTray: true }, state.tray || {}, { closeToTray: trayInput.checked });
+      emitChange();
+    });
+    trayGroup.append(trayHeading, trayInput);
+    document.getElementById("appearance-controls").append(trayGroup);
+    appearanceControls.push(syncTrayControl);
     const wallpaperDefaults = {
       contrast: 1.10, saturation: 1.50, fit: "cover", playbackRate: 1, pauseOnHidden: true
     };
@@ -2224,6 +2241,7 @@
             }
           }
           if (cfg.appearance) Object.assign(state.appearance, cfg.appearance);
+          if (cfg.tray) Object.assign(state.tray, cfg.tray);
 
           if (!data.cdpConnected) {
             state.injection.lastError = `未检测到宿主调试端口 (Port ${data.cdpPort})。请使用官方包装器启动或添加 --remote-debugging-port=${data.cdpPort}`;

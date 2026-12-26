@@ -20,8 +20,12 @@ const BUNDLED_CSS_NAME = "wallpaper-only.css";
 const DEFAULT_CSS_FILE = join(__dirname, BUNDLED_CSS_NAME);
 const BUNDLED_CSS_SOURCE = `${BUNDLED_CSS_NAME} (bundled)`;
 const PLUGIN_VERSION = JSON.parse(await readFile(join(__dirname, "../../plugin.json"), "utf8")).version;
+const MONITOR_DEFAULT_CSS_FILE = join(__dirname, "monitor-skin.css");
+const MONITOR_CUSTOM_CSS_FILE = join(CONFIG_DIR, "monitor-custom.css");
+const TRAY_HELPER_EXE = join(__dirname, "AntigravityTray.exe");
 const SIDECAR_INFO_FILE = join(CONFIG_DIR, "sidecar-info.json");
 const isMac = process.platform === "darwin";
+const isWin = process.platform === "win32";
 const IMPORT_ROOT = join(CONFIG_DIR, "imported-wallpapers");
 const IMPORT_LIMIT = 256 * 1024 * 1024;
 
@@ -48,7 +52,10 @@ const DEFAULT_CONFIG = {
       innerGlow: 0.25
     }
   },
-  appearance: {"border": 35, "transparency": 40, "blur": 9, "fidelity": 20, "chatFidelity": 0, "tint": "#0d1524", "accent": "#67dce7", "chatColor": "#ffffff", "sidebarGlass": true, "leftRadius": 20, "rightRadius": 20},
+  appearance: {"border": 24, "transparency": 48, "blur": 12, "fidelity": 16, "chatFidelity": 0, "tint": "#141126", "accent": "#b89cff", "chatColor": "#ffffff", "sidebarGlass": true, "leftRadius": 16, "rightRadius": 16},
+  tray: {
+    closeToTray: true
+  },
   wallpaper: {
     enabled: false,
     type: "image",
@@ -141,6 +148,57 @@ async function resolveEffectiveCSS() {
 async function getEffectiveCSS() {
   const r = await resolveEffectiveCSS();
   return r.css;
+}
+
+async function getEffectiveMonitorCSS() {
+  let baseCSS = "";
+  if (existsSync(MONITOR_DEFAULT_CSS_FILE)) {
+    try {
+      baseCSS = await readFile(MONITOR_DEFAULT_CSS_FILE, "utf8");
+    } catch (e) {
+      console.warn("[Sidecar] Error reading bundled monitor-skin.css:", e);
+    }
+  }
+  let userCSS = "";
+  if (existsSync(MONITOR_CUSTOM_CSS_FILE)) {
+    try {
+      userCSS = await readFile(MONITOR_CUSTOM_CSS_FILE, "utf8");
+    } catch (e) {}
+  }
+  if (baseCSS && userCSS.trim()) {
+    return baseCSS + "\n\n/* ===================== user monitor-custom.css overrides ===================== */\n" + userCSS;
+  }
+  return baseCSS || userCSS || "";
+}
+
+function isWallpaperActive(config) {
+  const wp = config && config.wallpaper;
+  return !!(wp && wp.enabled && wp.type && wp.type !== "none" && wp.url);
+}
+
+function computeAppearanceVars(config) {
+  const a = (config && config.appearance) || DEFAULT_CONFIG.appearance;
+  const clamp = (value, fallback, max = 100) =>
+    typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(max, value)) : fallback;
+  const color = (value, fallback) => /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+  const glaze = Math.max(0.10, 0.25 - clamp(a.transparency, 40) * 0.0015);
+  const opacity = (fidelity, fallback) => {
+    const floor = 0.0059 * clamp(fidelity, fallback);
+    return (floor + glaze * (1 - floor)) * 100;
+  };
+  return {
+    accent: color(a.accent, "#b89cff"),
+    tint: color(a.tint, "#141126"),
+    "chat-color": color(a.chatColor, "#ffffff"),
+    border: clamp(a.border, 24) + "%",
+    frost: clamp(a.blur, 12, 40) + "px",
+    "sidebar-frost": (a.sidebarGlass === false ? 0 : clamp(a.blur, 12, 40)) + "px",
+    "sidebar-opacity": (a.sidebarGlass === false ? 72 : opacity(a.fidelity, 16)) + "%",
+    "chat-opacity": opacity(a.chatFidelity, 0) + "%",
+    "composer-opacity": (glaze * 100) + "%",
+    "left-radius": clamp(a.leftRadius, 16, 40) + "px",
+    "right-radius": clamp(a.rightRadius, 16, 40) + "px"
+  };
 }
 
 // 当前生效样式表的来源说明（诊断用，与 getEffectiveCSS 结论保持一致）
@@ -257,6 +315,14 @@ class CdpEngine {
     this.pending = new Map();
     this.connected = false;
     this.connecting = null;
+    this.monitorSignatures = new Map();
+    this.monitorSyncing = false;
+    this.lastMonitorSync = { total: 0, matched: 0, injected: 0 };
+    this.bindingHandlers = new Map();
+  }
+
+  onBinding(name, handler) {
+    this.bindingHandlers.set(name, handler);
   }
 
   async connect() {
@@ -317,6 +383,13 @@ class CdpEngine {
               this.pending.delete(msg.id);
               if (msg.error) reject(new Error(msg.error.message || JSON.stringify(msg.error)));
               else resolve(msg.result);
+            } else if (msg.method === "Runtime.bindingCalled" && msg.params?.name) {
+              const fn = this.bindingHandlers.get(msg.params.name);
+              if (fn) {
+                Promise.resolve(fn(msg.params.payload)).catch((err) => {
+                  console.warn("[CDP Binding Error]:", err?.message || err);
+                });
+              }
             }
           } catch (e) {}
         };
@@ -325,6 +398,14 @@ class CdpEngine {
           this.connected = false;
           this.ws = null;
         };
+
+        if (this.bindingHandlers.size > 0) {
+          this.call("Runtime.enable").then(() => {
+            for (const name of this.bindingHandlers.keys()) {
+              this.call("Runtime.addBinding", { name }).catch(() => {});
+            }
+          }).catch(() => {});
+        }
 
         console.log(`[CDP] Successfully connected to Antigravity host target (Port ${this.port})`);
         return true;
@@ -366,7 +447,7 @@ class CdpEngine {
   }
 
   async evaluate(fn, ...args) {
-    const helperCode = `${hostDomAudit.toString()};\n${hostDomProbe.toString()};\n${hostDomApply.toString()};\n${hostDomUpdateTitleBar.toString()};\n${hostDomEject.toString()};\n${hostDomGetState.toString()};\n`;
+    const helperCode = `${hostDomAudit.toString()};\n${hostDomProbe.toString()};\n${hostDomApply.toString()};\n${hostDomUpdateTitleBar.toString()};\n${hostDomSyncTrayHook.toString()};\n${hostDomRealClose.toString()};\n${hostDomEject.toString()};\n${hostDomGetState.toString()};\n`;
     const expr = `(() => {\n${helperCode}\nreturn (${fn.toString()})(${args.map(a => JSON.stringify(a)).join(",")});\n})()`;
     const res = await this.call("Runtime.evaluate", {
       expression: expr,
@@ -378,9 +459,380 @@ class CdpEngine {
     }
     return res?.result?.value;
   }
+
+  evaluateTarget(wsUrl, fn, ...args) {
+    return new Promise((resolve, reject) => {
+      let ws;
+      let settled = false;
+      const done = (err, val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { ws?.close(); } catch (e) {}
+        if (err) reject(err);
+        else resolve(val);
+      };
+      const timer = setTimeout(() => done(new Error("子页面响应超时")), 2500);
+      try {
+        ws = new WebSocket(wsUrl);
+      } catch (err) {
+        return done(err);
+      }
+      ws.onopen = () => {
+        const expr = `(${fn.toString()})(${args.map(a => JSON.stringify(a)).join(",")})`;
+        try {
+          ws.send(JSON.stringify({
+            id: 1,
+            method: "Runtime.evaluate",
+            params: { expression: expr, returnByValue: true, awaitPromise: true }
+          }));
+        } catch (err) {
+          done(err);
+        }
+      };
+      ws.onmessage = (evt) => {
+        try {
+          const msg = JSON.parse(evt.data);
+          if (msg.id !== 1) return;
+          if (msg.error) return done(new Error(msg.error.message || JSON.stringify(msg.error)));
+          if (msg.result?.exceptionDetails) {
+            return done(new Error(msg.result.exceptionDetails.exception?.description || msg.result.exceptionDetails.text || "Subframe evaluate error"));
+          }
+          done(null, msg.result?.result?.value);
+        } catch (err) {
+          done(err);
+        }
+      };
+      ws.onerror = () => done(new Error("子页面 WebSocket 连接失败"));
+      ws.onclose = () => done(new Error("子页面连接已关闭"));
+    });
+  }
+
+  async syncMonitorFrames(config, options = {}) {
+    if (this.monitorSyncing && !options.force && !options.eject) {
+      return this.lastMonitorSync;
+    }
+    this.monitorSyncing = true;
+    try {
+      const ok = await this.connect();
+      if (!ok) {
+        this.lastMonitorSync = { total: 0, matched: 0, injected: 0 };
+        return this.lastMonitorSync;
+      }
+
+      const res = await fetch(`http://127.0.0.1:${this.port}/json/list`, { signal: AbortSignal.timeout(1500) });
+      if (!res.ok) return this.lastMonitorSync;
+      const targets = await res.json();
+      const candidateTargets = targets.filter(
+        t => (
+          t.type === "iframe" ||
+          t.type === "webview" ||
+          t.type === "other" ||
+          (t.type === "page" && t.title === "Codex Monitor")
+        ) && t.webSocketDebuggerUrl && (!t.url || t.url === "about:srcdoc" || !t.url.startsWith("about:"))
+      );
+
+      const aliveIds = new Set(candidateTargets.map(t => t.id));
+      for (const oldId of Array.from(this.monitorSignatures.keys())) {
+        if (!aliveIds.has(oldId)) this.monitorSignatures.delete(oldId);
+      }
+
+      if (options.eject) {
+        await Promise.allSettled(
+          candidateTargets.map(t => this.evaluateTarget(t.webSocketDebuggerUrl, monitorDomEject))
+        );
+        this.monitorSignatures.clear();
+        this.lastMonitorSync = { total: candidateTargets.length, matched: 0, injected: 0 };
+        return this.lastMonitorSync;
+      }
+
+      const monitorCSS = options.css !== undefined ? options.css : await getEffectiveMonitorCSS();
+      if (!monitorCSS) {
+        this.lastMonitorSync = { total: candidateTargets.length, matched: 0, injected: 0 };
+        return this.lastMonitorSync;
+      }
+
+      const vars = computeAppearanceVars(config);
+      const wpOn = isWallpaperActive(config);
+      const sig = createHash("sha256")
+        .update(monitorCSS + "\n" + JSON.stringify(vars) + "\n" + String(wpOn))
+        .digest("hex")
+        .slice(0, 16);
+
+      if (options.force) this.monitorSignatures.clear();
+
+      let matched = 0;
+      let injected = 0;
+
+      await Promise.allSettled(candidateTargets.map(async (t) => {
+        const cached = this.monitorSignatures.get(t.id);
+        if (!options.force && cached === "non-monitor" && t.url && !t.url.startsWith("about:")) return;
+        if (!options.force && cached === sig) {
+          matched++;
+          injected++;
+          return;
+        }
+        try {
+          const result = await this.evaluateTarget(t.webSocketDebuggerUrl, monitorDomInject, monitorCSS, vars, wpOn);
+          if (result?.matched) {
+            matched++;
+            if (result.injected) {
+              injected++;
+              this.monitorSignatures.set(t.id, sig);
+            }
+          } else if (!result?.pending && t.url && !t.url.startsWith("about:")) {
+            this.monitorSignatures.set(t.id, "non-monitor");
+          }
+        } catch (e) {
+          this.monitorSignatures.delete(t.id);
+        }
+      }));
+
+      this.lastMonitorSync = { total: candidateTargets.length, matched, injected };
+      return this.lastMonitorSync;
+    } catch (e) {
+      return this.lastMonitorSync;
+    } finally {
+      this.monitorSyncing = false;
+    }
+  }
 }
 
 const cdp = new CdpEngine(CDP_PORT);
+
+// ========================================================
+// Windows 系统托盘守护控制器（关闭窗口缩到右下角托盘，右键彻底退出）
+// ========================================================
+function findWindowsAntigravityHost() {
+  return new Promise((resolve) => {
+    if (!isWin) return resolve(null);
+    const ps = spawn("powershell.exe", [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "Get-Process -Name 'Antigravity' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 Id, Path | ConvertTo-Json -Compress"
+    ], { stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
+    let out = "";
+    const timer = setTimeout(() => { try { ps.kill(); } catch {} resolve(null); }, 4000);
+    ps.stdout.on("data", (d) => { out += d.toString("utf8"); });
+    ps.on("error", () => { clearTimeout(timer); resolve(null); });
+    ps.on("close", () => {
+      clearTimeout(timer);
+      try {
+        const parsed = JSON.parse(out.trim());
+        if (parsed && Number(parsed.Id) > 0) {
+          return resolve({ pid: Number(parsed.Id), exe: parsed.Path || "" });
+        }
+      } catch {}
+      resolve(null);
+    });
+  });
+}
+
+class TrayController {
+  constructor() {
+    this.proc = null;
+    this.ready = false;
+    this.hidden = false;
+    this.hostPid = 0;
+    this.hwnd = 0;
+    this.starting = null;
+    this.quitInProgress = false;
+    this.stdoutBuf = "";
+    this.lastSyncKey = "";
+  }
+
+  getStatus(cfg) {
+    const closeToTray = cfg?.tray?.closeToTray !== false;
+    return {
+      supported: isWin && existsSync(TRAY_HELPER_EXE),
+      enabled: closeToTray,
+      running: !!this.proc && this.ready,
+      hidden: this.hidden,
+      hostPid: this.hostPid,
+      hwnd: this.hwnd
+    };
+  }
+
+  async ensureStarted(cfg) {
+    if (!isWin || !existsSync(TRAY_HELPER_EXE)) return false;
+    if (this.proc && !this.proc.killed) return this.ready;
+    if (this.starting) return this.starting;
+
+    this.starting = (async () => {
+      try {
+        const host = await findWindowsAntigravityHost();
+        if (!host || !host.pid) return false;
+        this.hostPid = host.pid;
+        const closeToTray = cfg?.tray?.closeToTray !== false;
+        const args = ["--pid", String(host.pid), "--port", String(PORT)];
+        if (host.exe) args.push("--exe", host.exe);
+        if (!closeToTray) args.push("--disabled");
+
+        const child = spawn(TRAY_HELPER_EXE, args, {
+          stdio: ["pipe", "pipe", "ignore"],
+          windowsHide: true
+        });
+        this.proc = child;
+        this.ready = false;
+        this.stdoutBuf = "";
+
+        child.stdout.on("data", (chunk) => {
+          this.stdoutBuf += chunk.toString("utf8");
+          let idx;
+          while ((idx = this.stdoutBuf.indexOf("\n")) >= 0) {
+            const line = this.stdoutBuf.slice(0, idx).trim();
+            this.stdoutBuf = this.stdoutBuf.slice(idx + 1);
+            if (!line) continue;
+            try {
+              const ev = JSON.parse(line);
+              void this.handleEvent(ev);
+            } catch {}
+          }
+        });
+
+        child.on("exit", () => {
+          const wasActive = this.proc === child;
+          if (wasActive) {
+            this.proc = null;
+            this.ready = false;
+            this.hidden = false;
+            this.lastSyncKey = "";
+            if (!this.quitInProgress) {
+              void this.syncHostCloseHook(false);
+            }
+          }
+        });
+
+        child.on("error", () => {
+          if (this.proc === child) {
+            this.proc = null;
+            this.ready = false;
+          }
+        });
+
+        // Wait briefly for initial ready handshake
+        await new Promise((resolve) => {
+          const t = setTimeout(resolve, 1200);
+          const check = setInterval(() => {
+            if (this.ready || !this.proc) {
+              clearTimeout(t);
+              clearInterval(check);
+              resolve();
+            }
+          }, 40);
+        });
+        return this.ready;
+      } catch (e) {
+        console.warn("[Tray] Failed to start helper:", e.message);
+        return false;
+      } finally {
+        this.starting = null;
+      }
+    })();
+
+    return this.starting;
+  }
+
+  send(payload) {
+    if (!this.proc || !this.proc.stdin || this.proc.stdin.destroyed) return false;
+    try {
+      this.proc.stdin.write(JSON.stringify(payload) + "\n");
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async handleEvent(ev) {
+    if (!ev || !ev.event) return;
+    if (ev.event === "ready") {
+      this.ready = true;
+      if (ev.hwnd) this.hwnd = Number(ev.hwnd);
+      console.log(`[Tray] Ready for Antigravity PID ${this.hostPid} (HWND ${this.hwnd})`);
+      const cfg = await getOrCreateConfig();
+      await this.syncHostCloseHook(cfg?.tray?.closeToTray !== false);
+    } else if (ev.event === "hidden") {
+      this.hidden = true;
+    } else if (ev.event === "shown") {
+      this.hidden = false;
+    } else if (ev.event === "toggle_enabled") {
+      const enabled = ev.enabled !== false;
+      const cfg = await getOrCreateConfig();
+      cfg.tray = Object.assign({ closeToTray: true }, cfg.tray || {}, { closeToTray: enabled });
+      await saveConfig(cfg);
+      await this.syncHostCloseHook(enabled);
+    } else if (ev.event === "quit_requested") {
+      this.quitInProgress = true;
+      console.log("[Tray] User requested real quit from system tray");
+      try {
+        if (await cdp.connect()) {
+          await cdp.evaluate(hostDomRealClose);
+        }
+      } catch (e) {
+        console.warn("[Tray] CDP real close fallback to WM_CLOSE:", e.message);
+      }
+    }
+  }
+
+  async syncHostCloseHook(enabled, options = {}) {
+    if (!isWin) return;
+    const effective = !!(enabled && this.ready && this.proc);
+    const key = `${effective}:${PORT}`;
+    if (!options.force && this.lastSyncKey === key) return;
+    try {
+      if (await cdp.connect()) {
+        await cdp.evaluate(hostDomSyncTrayHook, effective, PORT);
+        this.lastSyncKey = key;
+      }
+    } catch {}
+  }
+
+  async setEnabled(enabled) {
+    const val = !!enabled;
+    const cfg = await getOrCreateConfig();
+    cfg.tray = Object.assign({ closeToTray: true }, cfg.tray || {}, { closeToTray: val });
+    await saveConfig(cfg);
+    if (val) {
+      await this.ensureStarted(cfg);
+    }
+    this.send({ cmd: "set_enabled", enabled: val });
+    await this.syncHostCloseHook(val, { force: true });
+    return this.getStatus(cfg);
+  }
+
+  hide(showBalloon = true) {
+    if (!this.ready) return false;
+    return this.send({ cmd: "hide", balloon: !!showBalloon });
+  }
+
+  show() {
+    if (!this.ready) return false;
+    return this.send({ cmd: "show" });
+  }
+
+  shutdown(restoreHiddenWindow = true) {
+    if (!this.proc) return;
+    this.send({ cmd: "quit_helper", restore: restoreHiddenWindow && !this.quitInProgress });
+    try { this.proc.stdin?.end(); } catch {}
+    this.proc = null;
+    this.ready = false;
+  }
+}
+
+const tray = new TrayController();
+
+cdp.onBinding("__agTrayAction", async (payload) => {
+  if (payload === "hide") {
+    const cfg = await getOrCreateConfig();
+    if (cfg?.tray?.closeToTray !== false) {
+      if (!tray.ready) await tray.ensureStarted(cfg);
+      tray.hide(true);
+    }
+  } else if (payload === "show") {
+    tray.show();
+  }
+});
 
 // ========================================================
 // 宿主 DOM 注入与操作函数（通过 CDP 在主窗口中执行）
@@ -657,6 +1109,93 @@ function hostDomInject(userCSS, config, sidecarPort) {
     // Apply theme config（内部任何异常都会冒泡到下面的 catch）
     hostDomApply(config, sidecarPort);
 
+    // ── 左侧边栏超窄拖拽增强（允许拖到比原生 200-224px 更窄，最低 148px） ──
+    try {
+      const rootEl = document.documentElement;
+      const STORAGE_KEY = "ag-left-sidebar-width";
+      const MIN_W = 148;
+      const MAX_NARROW_W = 240;
+      const DEFAULT_W = 188;
+
+      const applyNarrowWidth = (w) => {
+        if (typeof w === "number" && Number.isFinite(w) && w >= MIN_W && w <= MAX_NARROW_W) {
+          rootEl.style.setProperty("--ag-left-sidebar-width", `${Math.round(w)}px`);
+          rootEl.setAttribute("data-ag-left-narrow", "on");
+        } else {
+          rootEl.removeAttribute("data-ag-left-narrow");
+          rootEl.style.removeProperty("--ag-left-sidebar-width");
+        }
+      };
+
+      const savedRaw = Number(window.localStorage?.getItem(STORAGE_KEY));
+      if (Number.isFinite(savedRaw) && savedRaw >= MIN_W && savedRaw <= MAX_NARROW_W) {
+        applyNarrowWidth(savedRaw);
+      } else {
+        applyNarrowWidth(DEFAULT_W);
+      }
+
+      if (!window.__agLeftNarrowResizeController) {
+        const ac = new AbortController();
+        let dragging = false;
+        let startLeft = 0;
+
+        const getSidebarBox = () => {
+          const split = document.querySelector('[data-testid="sidebar-split"]');
+          const panel = split && split.firstElementChild;
+          if (!panel) return null;
+          const rect = panel.getBoundingClientRect();
+          if (rect.width < 40) return null;
+          return { panel, rect };
+        };
+
+        const isNearDivider = (ev) => {
+          const box = getSidebarBox();
+          if (!box) return null;
+          const target = ev.target;
+          const onHandle = target && target.closest && target.closest('[data-testid="sidebar-split"] [role="separator"], [data-testid="sidebar-split"] .cursor-col-resize');
+          if (onHandle || Math.abs(ev.clientX - box.rect.right) <= 8) {
+            return box;
+          }
+          return null;
+        };
+
+        window.addEventListener("pointerdown", (ev) => {
+          if (ev.button !== 0) return;
+          const box = isNearDivider(ev);
+          if (!box) return;
+          dragging = true;
+          startLeft = box.rect.left;
+        }, { capture: true, signal: ac.signal });
+
+        window.addEventListener("pointermove", (ev) => {
+          if (!dragging) return;
+          const nextW = Math.round(ev.clientX - startLeft);
+          if (nextW < 80) return; // 让原生折叠逻辑处理彻底收起
+          if (nextW <= MAX_NARROW_W) {
+            const clamped = Math.max(MIN_W, nextW);
+            applyNarrowWidth(clamped);
+            try { window.localStorage?.setItem(STORAGE_KEY, String(clamped)); } catch (e) {}
+          } else {
+            applyNarrowWidth(null);
+            try { window.localStorage?.removeItem(STORAGE_KEY); } catch (e) {}
+          }
+        }, { capture: true, signal: ac.signal });
+
+        const stopDrag = () => { dragging = false; };
+        window.addEventListener("pointerup", stopDrag, { capture: true, signal: ac.signal });
+        window.addEventListener("pointercancel", stopDrag, { capture: true, signal: ac.signal });
+
+        window.addEventListener("dblclick", (ev) => {
+          const box = isNearDivider(ev);
+          if (!box) return;
+          applyNarrowWidth(DEFAULT_W);
+          try { window.localStorage?.setItem(STORAGE_KEY, String(DEFAULT_W)); } catch (e) {}
+        }, { capture: true, signal: ac.signal });
+
+        window.__agLeftNarrowResizeController = ac;
+      }
+    } catch (e) {}
+
     // ── 注入后校验：确认真的挂上了 ──
     const applied = document.getElementById("ag-user-theme");
     if (!applied) {
@@ -781,17 +1320,17 @@ function hostDomApply(config, sidecarPort) {
       return (floor + glaze * (1 - floor)) * 100;
     };
     const vars = {
-      accent: color(a.accent, "#67dce7"),
-      tint: color(a.tint, "#0d1524"),
+      accent: color(a.accent, "#b89cff"),
+      tint: color(a.tint, "#141126"),
       "chat-color": color(a.chatColor, "#ffffff"),
-      border: clamp(a.border, 35) + "%",
-      frost: clamp(a.blur, 9, 40) + "px",
-      "sidebar-frost": (a.sidebarGlass === false ? 0 : clamp(a.blur, 9, 40)) + "px",
-      "sidebar-opacity": (a.sidebarGlass === false ? 72 : opacity(a.fidelity, 20)) + "%",
+      border: clamp(a.border, 24) + "%",
+      frost: clamp(a.blur, 12, 40) + "px",
+      "sidebar-frost": (a.sidebarGlass === false ? 0 : clamp(a.blur, 12, 40)) + "px",
+      "sidebar-opacity": (a.sidebarGlass === false ? 72 : opacity(a.fidelity, 16)) + "%",
       "chat-opacity": opacity(a.chatFidelity, 0) + "%",
       "composer-opacity": (glaze * 100) + "%",
-      "left-radius": clamp(a.leftRadius, 20, 40) + "px",
-      "right-radius": clamp(a.rightRadius, 20, 40) + "px"
+      "left-radius": clamp(a.leftRadius, 16, 40) + "px",
+      "right-radius": clamp(a.rightRadius, 16, 40) + "px"
     };
     for (const [key, value] of Object.entries(vars)) docStyle.setProperty("--ag-dsh-" + key, value);
   }
@@ -956,8 +1495,75 @@ async function hostDomUpdateTitleBar(active) {
   }
 }
 
+function hostDomSyncTrayHook(enabled, sidecarPort) {
+  const active = !!enabled;
+  window.__agTrayCloseEnabled = active;
+  window.__agTraySidecarPort = sidecarPort || 0;
+  window.__agTrayAllowRealClose = false;
+
+  const updateCloseBtnTitle = () => {
+    const closeBtn = document.querySelector('[data-testid="window-control-close"]');
+    if (!closeBtn) return;
+    if (window.__agTrayCloseEnabled) {
+      closeBtn.setAttribute("title", "最小化到系统托盘（右键托盘退出 · Shift+点击直接退出）");
+    } else {
+      closeBtn.setAttribute("title", "Close");
+    }
+  };
+
+  if (active && !window.__agTrayCloseListener) {
+    window.__agTrayCloseListener = (event) => {
+      const target = event.target;
+      const closeBtn = target && target.closest ? target.closest('[data-testid="window-control-close"]') : null;
+      if (!closeBtn) return;
+      if (!window.__agTrayCloseEnabled || window.__agTrayAllowRealClose || event.shiftKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      if (typeof window.__agTrayAction === "function") {
+        try {
+          window.__agTrayAction("hide");
+          return;
+        } catch {}
+      }
+      if (window.__agTraySidecarPort) {
+        fetch(`http://127.0.0.1:${window.__agTraySidecarPort}/api/tray/hide`, { method: "POST" }).catch(() => {});
+      }
+    };
+    document.addEventListener("click", window.__agTrayCloseListener, true);
+  } else if (!active && window.__agTrayCloseListener) {
+    document.removeEventListener("click", window.__agTrayCloseListener, true);
+    window.__agTrayCloseListener = null;
+  }
+
+  updateCloseBtnTitle();
+  return { hooked: active, hasBinding: typeof window.__agTrayAction === "function" };
+}
+
+function hostDomRealClose() {
+  window.__agTrayAllowRealClose = true;
+  window.__agTrayCloseEnabled = false;
+  if (window.__agTrayCloseListener) {
+    document.removeEventListener("click", window.__agTrayCloseListener, true);
+    window.__agTrayCloseListener = null;
+  }
+  const closeBtn = document.querySelector('[data-testid="window-control-close"]');
+  if (closeBtn) closeBtn.setAttribute("title", "Close");
+  if (window.electronNative && typeof window.electronNative.close === "function") {
+    window.electronNative.close();
+    return { closedVia: "electronNative" };
+  }
+  if (closeBtn) {
+    closeBtn.click();
+    return { closedVia: "button" };
+  }
+  window.close();
+  return { closedVia: "window.close" };
+}
+
 function hostDomEject() {
   document.getElementById("ag-wallpaper-img")?.removeAttribute("src");
+  hostDomSyncTrayHook(false, 0);
   document.getElementById("ag-user-theme")?.remove();
 
   const wp = document.getElementById("ag-wallpaper-container");
@@ -975,6 +1581,11 @@ function hostDomEject() {
   document.documentElement.removeAttribute("data-ag-material");
   document.documentElement.removeAttribute("data-ag-wallpaper");
   document.documentElement.removeAttribute("data-ag-platform");
+  document.documentElement.removeAttribute("data-ag-left-narrow");
+  if (window.__agLeftNarrowResizeController) {
+    try { window.__agLeftNarrowResizeController.abort(); } catch (e) {}
+    delete window.__agLeftNarrowResizeController;
+  }
   void hostDomUpdateTitleBar(false);
   document.body?.classList.remove("ag-floating-disabled");
 
@@ -1010,6 +1621,58 @@ function hostDomGetState() {
     glassBlur: docStyle.getPropertyValue("--ag-glass-blur") || null,
     liquidBlur: docStyle.getPropertyValue("--ag-liquid-blur") || null
   };
+}
+
+// ========================================================
+// 插件侧栏 iframe（Codex Monitor）皮肤注入与回滚函数
+// 仅命中 Codex Monitor iframe，绝不干扰其他第三方插件视图
+// ========================================================
+function monitorDomInject(monitorCSS, vars, wpOn) {
+  const pending = document.readyState === "loading" || !document.body || document.body.children.length === 0;
+  const isMonitor =
+    document.title === "Codex Monitor" ||
+    !!document.querySelector(".shell #chat-pane, #multi-task-deck, #route-options");
+  if (!isMonitor) {
+    return { matched: false, injected: false, pending };
+  }
+  const styleHost = document.head || document.documentElement;
+  if (!styleHost) {
+    return { matched: true, injected: false };
+  }
+  let el = document.getElementById("ag-monitor-skin");
+  if (!el) {
+    el = document.createElement("style");
+    el.id = "ag-monitor-skin";
+    styleHost.appendChild(el);
+  }
+  if (el.textContent !== monitorCSS) {
+    el.textContent = monitorCSS;
+  }
+  const root = document.documentElement;
+  root.setAttribute("data-ag-monitor-skin", "on");
+  root.setAttribute("data-ag-wallpaper", wpOn ? "on" : "off");
+  if (vars && typeof vars === "object") {
+    for (const [key, value] of Object.entries(vars)) {
+      root.style.setProperty("--ag-dsh-" + key, value);
+    }
+  }
+  return { matched: true, injected: !!document.getElementById("ag-monitor-skin"), chars: (el.textContent || "").length };
+}
+
+function monitorDomEject() {
+  const el = document.getElementById("ag-monitor-skin");
+  if (el) el.remove();
+  const root = document.documentElement;
+  root.removeAttribute("data-ag-monitor-skin");
+  root.removeAttribute("data-ag-wallpaper");
+  const style = root.style;
+  const props = [];
+  for (let i = 0; i < style.length; i++) {
+    const prop = style[i];
+    if (prop && prop.startsWith("--ag-")) props.push(prop);
+  }
+  props.forEach(p => style.removeProperty(p));
+  return { success: true };
 }
 
 const MIME_TYPES = {
@@ -1654,8 +2317,58 @@ const server = createServer(async (req, res) => {
       cdpPort: cdp.port,
       isInjected: hostState?.isInjected === true,
       hostState,
+      monitorSkin: cdp.lastMonitorSync,
+      tray: tray.getStatus(cfg),
       config: cfg
     }));
+    return;
+  }
+
+  // API: Windows System Tray controls (close-to-tray, show/hide, real quit)
+  if (url.pathname === "/api/tray/status" && req.method === "GET") {
+    const cfg = await getOrCreateConfig();
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(tray.getStatus(cfg)));
+    return;
+  }
+  if (url.pathname === "/api/tray/hide" && req.method === "POST") {
+    const cfg = await getOrCreateConfig();
+    if (!tray.ready) await tray.ensureStarted(cfg);
+    const ok = tray.hide(true);
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok, tray: tray.getStatus(cfg) }));
+    return;
+  }
+  if (url.pathname === "/api/tray/show" && req.method === "POST") {
+    const cfg = await getOrCreateConfig();
+    const ok = tray.show();
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok, tray: tray.getStatus(cfg) }));
+    return;
+  }
+  if (url.pathname === "/api/tray/toggle" && req.method === "POST") {
+    let body = "";
+    req.on("data", chunk => body += chunk);
+    req.on("end", async () => {
+      try {
+        const payload = body ? JSON.parse(body) : {};
+        const status = await tray.setEnabled(payload.enabled !== false);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, tray: status }));
+      } catch (err) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: err.message }));
+      }
+    });
+    return;
+  }
+  if (url.pathname === "/api/tray/quit" && req.method === "POST") {
+    tray.quitInProgress = true;
+    try {
+      if (await cdp.connect()) await cdp.evaluate(hostDomRealClose);
+    } catch {}
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: true }));
     return;
   }
 
@@ -1730,12 +2443,18 @@ const server = createServer(async (req, res) => {
         cfg.injection.enabled = true;
         cfg.injection.lastError = null;
         await saveConfig(cfg);
+        const monitorSync = await cdp.syncMonitorFrames(cfg, { force: true }).catch(() => null);
+        if (isWin && cfg?.tray?.closeToTray !== false) {
+          await tray.ensureStarted(cfg).catch(() => {});
+          await tray.syncHostCloseHook(true, { force: true }).catch(() => {});
+        }
 
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({
           success: true,
           isInjected: true,
           verified: result.verified || null,
+          monitorSkin: monitorSync,
           checks: (result.probe && result.probe.checks) || probe.checks
         }));
       } catch (err) {
@@ -1798,6 +2517,7 @@ const server = createServer(async (req, res) => {
       const cdpOk = await cdp.connect();
       if (cdpOk) {
         await cdp.evaluate(hostDomEject);
+        await cdp.syncMonitorFrames(null, { eject: true }).catch(() => {});
       }
       const cfg = await getOrCreateConfig();
       cfg.injection = cfg.injection || {};
@@ -1825,6 +2545,10 @@ const server = createServer(async (req, res) => {
         const cfg = payload.config || payload;
 
         cdp.evaluate(hostDomApply, cfg, PORT).catch(e => console.warn("[CDP Apply Warn]:", e.message));
+        cdp.syncMonitorFrames(cfg).catch(() => {});
+        if (isWin && cfg.tray && cfg.tray.closeToTray !== undefined) {
+          tray.setEnabled(cfg.tray.closeToTray !== false).catch(() => {});
+        }
 
         clearTimeout(debouncedSaveTimer);
         debouncedSaveTimer = setTimeout(() => {
@@ -2041,25 +2765,43 @@ const server = createServer(async (req, res) => {
   }
 });
 
-// 监听 custom.css 变动，热推送到宿主 DOM
-if (existsSync(CSS_FILE)) {
-  try {
-    watch(CSS_FILE, async (event) => {
-      if (event === "change") {
-        try {
-          const cfg = await getOrCreateConfig();
-          if (cfg?.injection?.enabled) {
-            const newCSS = await readFile(CSS_FILE, "utf8");
-            await cdp.evaluate((css) => {
-              const el = document.getElementById("ag-user-theme");
-              if (el) el.textContent = css;
-            }, newCSS);
-            console.log("[Sidecar] Hot reloaded custom.css to host");
-          }
-        } catch (e) {}
+// 监听主样式与 Monitor 样式变动，热推送到宿主 DOM 与插件 iframe
+let cssWatchTimer = null;
+function scheduleCssHotReload(kind) {
+  clearTimeout(cssWatchTimer);
+  cssWatchTimer = setTimeout(async () => {
+    try {
+      const cfg = await getOrCreateConfig();
+      if (!cfg?.injection?.enabled) return;
+      if (kind === "host" || kind === "all") {
+        const newCSS = await getEffectiveCSS();
+        await cdp.evaluate((css) => {
+          const el = document.getElementById("ag-user-theme");
+          if (el) el.textContent = css;
+        }, newCSS);
+        console.log("[Sidecar] Hot reloaded host CSS");
       }
-    });
-  } catch (e) {}
+      if (kind === "monitor" || kind === "all") {
+        await cdp.syncMonitorFrames(cfg, { force: true });
+        console.log("[Sidecar] Hot reloaded Monitor iframe CSS");
+      }
+    } catch (e) {}
+  }, 150);
+}
+
+for (const [file, kind] of [
+  [CSS_FILE, "host"],
+  [DEFAULT_CSS_FILE, "host"],
+  [MONITOR_DEFAULT_CSS_FILE, "monitor"],
+  [MONITOR_CUSTOM_CSS_FILE, "monitor"]
+]) {
+  if (existsSync(file)) {
+    try {
+      watch(file, (event) => {
+        if (event === "change") scheduleCssHotReload(kind);
+      });
+    } catch (e) {}
+  }
 }
 
 let macConfigKey;
@@ -2078,11 +2820,16 @@ async function syncMacSettings() {
     const state = await cdp.evaluate(hostDomGetState);
     if (!enabled) {
       if (state?.isInjected) await cdp.evaluate(hostDomEject);
+      await cdp.syncMonitorFrames(null, { eject: true });
     } else if (!state?.isInjected) {
       const css = await getEffectiveCSS();
       await cdp.evaluate(hostDomInject, css, config, PORT);
-    } else if (macConfigKey !== key) {
-      await cdp.evaluate(hostDomApply, config, PORT);
+      await cdp.syncMonitorFrames(config, { force: true });
+    } else {
+      if (macConfigKey !== key) {
+        await cdp.evaluate(hostDomApply, config, PORT);
+      }
+      await cdp.syncMonitorFrames(config);
     }
     macConfigKey = key;
   } catch {
@@ -2092,24 +2839,38 @@ async function syncMacSettings() {
   }
 }
 
-// 定时自愈与自动重新连接（针对页面刷新 Ctrl+R 或新建窗口场景）
+// 定时自愈与自动重新连接（针对页面刷新 Ctrl+R、新建窗口、新开 Monitor 右侧栏场景）
 setInterval(async () => {
   if (isMac) return syncMacSettings();
   try {
     const cfg = await getOrCreateConfig();
-    if (cfg?.injection?.enabled) {
-      const ok = await cdp.connect();
-      if (ok) {
+    const ok = await cdp.connect();
+    if (ok) {
+      if (cfg?.injection?.enabled) {
         const state = await cdp.evaluate(hostDomGetState);
         if (!state?.isInjected) {
           const userCSS = await getEffectiveCSS();
           await cdp.evaluate(hostDomInject, userCSS, cfg, PORT);
           console.log("[CDP] Re-injected theme into refreshed host window");
+          await cdp.syncMonitorFrames(cfg, { force: true });
+          if (isWin && cfg?.tray?.closeToTray !== false) {
+            await tray.syncHostCloseHook(true, { force: true });
+          }
+        } else {
+          await cdp.syncMonitorFrames(cfg);
+        }
+      }
+      if (isWin && cfg?.tray?.closeToTray !== false) {
+        if (!tray.ready && !tray.starting) {
+          await tray.ensureStarted(cfg);
+        }
+        if (tray.ready) {
+          await tray.syncHostCloseHook(true);
         }
       }
     }
   } catch (e) {}
-}, isMac ? 1000 : 3000);
+}, isMac ? 1000 : 1800);
 
 server.listen(PORT, "127.0.0.1", async () => {
   console.log(`[Theme Control Center] Sidecar running on http://127.0.0.1:${PORT}`);
@@ -2127,7 +2888,14 @@ server.listen(PORT, "127.0.0.1", async () => {
       if (cdpOk && cfg.injection && cfg.injection.enabled === true) {
         const userCSS = await getEffectiveCSS();
         await cdp.evaluate(hostDomInject, userCSS, cfg, PORT);
+        await cdp.syncMonitorFrames(cfg, { force: true });
         console.log("[CDP] Automatically restored theme injection on startup");
+      }
+      if (isWin && cfg?.tray?.closeToTray !== false) {
+        const started = await tray.ensureStarted(cfg);
+        if (started) {
+          await tray.syncHostCloseHook(true, { force: true });
+        }
       }
     } catch (e) {
       console.warn("[CDP] Startup auto-inject:", e.message);
@@ -2139,9 +2907,13 @@ server.listen(PORT, "127.0.0.1", async () => {
 async function cleanShutdown() {
   console.log("[Sidecar] Received shutdown signal, cleaning up host DOM...");
   try {
+    tray.shutdown(!tray.quitInProgress);
+  } catch (e) {}
+  try {
     const ok = await cdp.connect();
     if (ok) {
       await cdp.evaluate(hostDomEject);
+      await cdp.syncMonitorFrames(null, { eject: true });
       console.log("[Sidecar] Host DOM cleanly restored before shutdown");
     }
   } catch (e) {}

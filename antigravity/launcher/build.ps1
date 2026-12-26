@@ -22,6 +22,12 @@ using System.Reflection;
         /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll `
         $attributesSource (Join-Path $PSScriptRoot 'SkinPanel.cs')
     if ($LASTEXITCODE -ne 0) { throw 'SkinPanel.exe compilation failed.' }
+    $tray = Join-Path $OutputDirectory 'AntigravityTray.exe'
+    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$tray" `
+        "/win32icon:$(Join-Path $PSScriptRoot 'SkinPanel-v2.ico')" `
+        /r:System.Windows.Forms.dll /r:System.Drawing.dll `
+        $attributesSource (Join-Path $PSScriptRoot 'AntigravityTray.cs')
+    if ($LASTEXITCODE -ne 0) { throw 'AntigravityTray.exe compilation failed.' }
 } finally {
     Remove-Item -LiteralPath $attributesSource -Force
 }
