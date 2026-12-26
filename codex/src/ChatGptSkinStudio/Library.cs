@@ -84,7 +84,8 @@ internal sealed class Preferences
     public bool ResumeOnClient { get; set; } = true;
     public string SelectedId { get; set; } = "builtin-aurora";
     public string AppliedId { get; set; } = "";
-    public bool MuteAllWallpapers { get; set; }
+    // Keep writing the shared flag for older installations that still read it.
+    public bool MuteAllWallpapers => true;
     public bool AutoApply { get; set; }
     public string UiTheme { get; set; } = "light";
     public bool LibraryCollapsed { get; set; }

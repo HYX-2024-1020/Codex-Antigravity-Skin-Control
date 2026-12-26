@@ -24,6 +24,7 @@ internal sealed class SkinRuntime
     private static string StartupCommand => $"\"{Executable}\" --skin-runtime";
 
     private RenderLease? active, intro;
+    private (SkinAsset Asset, Preferences Settings)? sceneRetry;
     private string generation = "", attempted = "", title = "";
     private bool paused, observed;
 
@@ -175,8 +176,15 @@ internal sealed class SkinRuntime
         if (current != generation || Ended(active))
         {
             var ended = active;
+            // A lost source HWND ends capture even though both the client and engine
+            // are still alive. Retry once, never on pause, shutdown or decoder errors.
+            var retry = current == generation && client is { Minimized: false } &&
+                ended?.Session.ReadState()?.Error == "window_changed" ? sceneRetry : null;
+            sceneRetry = null;
             active = null;
             if (ended is not null) await ended.DisposeAsync();
+            if (retry is { } scene)
+                await ApplyAsync(scene.Asset, scene.Settings, client!, false, token, recovering: true);
         }
         if (intro is not null && (current != generation || Ended(intro)))
         {
@@ -205,12 +213,13 @@ internal sealed class SkinRuntime
     private static bool Ended(RenderLease? lease) =>
         lease is not null && (!lease.Session.Alive || lease.Session.ReadState()?.State is "error" or "stopped");
 
-    private async Task ApplyAsync(SkinAsset asset, Preferences settings, ClientWindow client, bool animate, CancellationToken token)
+    private async Task ApplyAsync(SkinAsset asset, Preferences settings, ClientWindow client, bool animate, CancellationToken token, bool recovering = false)
     {
         var pending = await RenderLease.StartAsync(asset, settings, client, "render", nint.Zero, animate, token);
         var old = active;
         var opening = intro;
         active = pending;
+        sceneRetry = asset.LiveScene && !recovering ? (asset, settings) : null;
         intro = null;
         generation = attempted = client.Generation;
         title = asset.Title;
@@ -224,6 +233,7 @@ internal sealed class SkinRuntime
         var old = active;
         var opening = intro;
         active = intro = null;
+        sceneRetry = null;
         if (old is not null) await old.DisposeAsync();
         if (opening is not null) await opening.DisposeAsync();
     }

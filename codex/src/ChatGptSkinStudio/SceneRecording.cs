@@ -57,6 +57,9 @@ internal static class SceneRecording
             {
                 using (process) { try { if (string.Equals(Path.GetDirectoryName(process.MainModule?.FileName), Path.GetDirectoryName(engine), StringComparison.OrdinalIgnoreCase)) running = true; } catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { } }
             }
+            // Arm the audio session listener before even a cold-started engine can play.
+            var guard = NativeSession.RequestFor(null, "builtin", "", "guard"); guard["sourceTitle"] = title; guard["enginePath"] = engine;
+            guardian = await NativeSession.StartAsync(guard, token);
             if (!running)
             {
                 token.ThrowIfCancellationRequested();
@@ -66,12 +69,11 @@ internal static class SceneRecording
                 await Task.Delay(2000, token);
                 if (launchedEngine.HasExited) throw new InvalidOperationException("Wallpaper Engine未保持运行。可先手动打开一次引擎，再生成动态副本；静态原图不受影响。");
             }
-            var guard = NativeSession.RequestFor(null, "builtin", "", "guard"); guard["sourceTitle"] = title; guard["enginePath"] = engine;
-            guardian = await NativeSession.StartAsync(guard, token);
-            // Engine mute is global, including the desktop. Only issue it for an explicit user preference.
-            bool muteAll = LocalStore.Load().MuteAllWallpapers;
-            if (muteAll) await ControlAsync(engine, token, "-control", "mute");
-            int left = GetSystemMetrics(76) - width - 128, top = GetSystemMetrics(77);
+            await ControlAsync(engine, token, "-control", "mute");
+            // The engine parses negative coordinates as switches and falls back to (0, 0).
+            const int SM_XVIRTUALSCREEN = 76, SM_CXVIRTUALSCREEN = 78;
+            int left = GetSystemMetrics(SM_XVIRTUALSCREEN) + GetSystemMetrics(SM_CXVIRTUALSCREEN) + 128;
+            const int top = 0;
             await ControlAsync(engine, token, "-control", "openWallpaper", "-file", asset.Path, "-playInWindow", title, "-width", width.ToString(CultureInfo.InvariantCulture), "-height", height.ToString(CultureInfo.InvariantCulture), "-x", left.ToString(CultureInfo.InvariantCulture), "-y", top.ToString(CultureInfo.InvariantCulture), "-borderless", "true", "-activate", "false");
             nint window = nint.Zero;
             var waiting = Stopwatch.StartNew();
@@ -86,7 +88,7 @@ internal static class SceneRecording
             string root = Path.GetDirectoryName(engine)! + Path.DirectorySeparatorChar;
             if (source.MainModule?.FileName?.StartsWith(root, StringComparison.OrdinalIgnoreCase) != true) throw new InvalidOperationException("场景窗口来源不匹配。");
             // Include the newly created player, which may have initialized its own audio.
-            if (muteAll) await ControlAsync(engine, token, "-control", "mute");
+            await ControlAsync(engine, token, "-control", "mute");
             nint style = GetWindowLongPtr(window, -16); SetWindowLongPtr(window, -16, new nint(style.ToInt64() & ~0x00C40000L));
             if (!SetWindowPos(window, new nint(1), left, top, width, height, 0x0010 | 0x0020 | 0x0040)) throw new System.ComponentModel.Win32Exception();
             await Task.Delay(800, token);

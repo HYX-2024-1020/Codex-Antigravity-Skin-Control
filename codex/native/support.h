@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <appmodel.h>
 #include <dwmapi.h>
+#include <shobjidl.h>
 #include <d3d11.h>
 #include <d3d10.h>
 #include <d3dcompiler.h>
@@ -32,6 +33,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "scene_audio.h"
 
 namespace cgss {
 using namespace winrt;
@@ -229,6 +231,22 @@ inline void Status(Config const& c, const wchar_t* state, int width = 0, int hei
     for(int attempt=0;attempt<10&&!moved;attempt++){moved=MoveFileExW(temporary.c_str(),c.status.c_str(),MOVEFILE_REPLACE_EXISTING)!=FALSE;if(!moved)Sleep(10);}
     if(!moved)Fail("status_failed");
 }
+inline bool MakeBackgroundPlayer(HWND window) {
+    const LONG style = GetWindowLongW(window, GWL_EXSTYLE);
+    const LONG background = (style & ~WS_EX_APPWINDOW) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+    if (style == background) return true;
+    // Keep the source visible offscreen: hiding a loading player can stall
+    // Graphics Capture. Remove any shell button already created during startup.
+    com_ptr<ITaskbarList> taskbar;
+    if (IsWindowVisible(window)) {
+        if (SUCCEEDED(CoCreateInstance(__uuidof(TaskbarList), nullptr, CLSCTX_INPROC_SERVER,
+                                       IID_PPV_ARGS(taskbar.put()))) && SUCCEEDED(taskbar->HrInit()))
+            taskbar->DeleteTab(window);
+    }
+    SetLastError(0);
+    if (!SetWindowLongW(window, GWL_EXSTYLE, background) && GetLastError()) return false;
+    return SetWindowPos(window, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED);
+}
 inline int GuardScene(Config const& c) {
     Lifetime parent(c.parentPid,c.parentBirth);
     Handle stop(OpenEventW(SYNCHRONIZE,FALSE,c.stopEvent.c_str()));if(!stop.value)Fail("stop_channel_missing");
@@ -240,9 +258,12 @@ inline int GuardScene(Config const& c) {
         if(!QueryFullProcessImageNameW(process.value,0,file,&size)||size<root.size()||_wcsnicmp(file,root.c_str(),root.size())!=0)return nullptr;
         return window;
     };
+    SceneAudio audio(root);
+    audio.Refresh();
     Status(c,L"ready");
     bool stopping=false,observed=false;auto ended=Clock::now();
     while(true){
+        audio.Refresh();
         HWND window=find();if(window)observed=true;
         if(!stopping&&(!parent.Alive()||WaitForSingleObject(stop.value,0)==WAIT_OBJECT_0)){stopping=true;ended=Clock::now();}
         if(stopping){
@@ -250,6 +271,9 @@ inline int GuardScene(Config const& c) {
             else if(observed||Seconds(ended)>8)break;
             if(Seconds(ended)>12)break;
         }else if(window){
+            if(!MakeBackgroundPlayer(window)){
+                PostMessageW(window,WM_CLOSE,0,0);stopping=true;ended=Clock::now();continue;
+            }
             RECT bounds{};if(GetWindowRect(window,&bounds)){
                 int left=GetSystemMetrics(SM_XVIRTUALSCREEN),top=GetSystemMetrics(SM_YVIRTUALSCREEN);
                 int right=left+GetSystemMetrics(SM_CXVIRTUALSCREEN),bottom=top+GetSystemMetrics(SM_CYVIRTUALSCREEN);
@@ -262,7 +286,7 @@ inline int GuardScene(Config const& c) {
                 }
             }
         }
-        Sleep(100);
+        Sleep(observed || stopping ? 100 : 2);
     }
     Status(c,L"stopped");return 0;
 }

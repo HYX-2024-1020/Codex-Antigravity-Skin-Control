@@ -78,6 +78,14 @@ public partial class MainWindow : Window
         ResumeBox.IsChecked = settings.ResumeOnClient; AutoStartBox.IsChecked = ReadAutoStart();
         UpdateIntroLabels(); DirectoryList.ItemsSource = settings.Directories.ToArray();
         Loaded += OnLoaded; Closing += OnClosing;
+        StateChanged += (_, _) =>
+        {
+            // A minimized host cannot deliver the initial preview frames. Keep
+            // established previews paused and defer unfinished ones until restore.
+            if (preview is not null || closing) return;
+            if (WindowState == WindowState.Minimized) previewCancellation?.Cancel();
+            else QueuePreview();
+        };
         monitor.Tick += Monitor_Tick;
         previewDelay.Tick += async (_, _) => { previewDelay.Stop(); await RefreshPreviewAsync(); };
         libraryTimer.Tick += async (_, _) => { if (settings.AutoScan) await ScanAsync(true); };
@@ -177,7 +185,8 @@ public partial class MainWindow : Window
     }
     private async Task RefreshPreviewAsync()
     {
-        if (!initialized || closing || !expanded || changingClientTheme || LibraryPage.Visibility != Visibility.Visible || !IsVisible || previewHost.HandleValue == nint.Zero) return;
+        if (!initialized || closing || !expanded || changingClientTheme || WindowState == WindowState.Minimized ||
+            LibraryPage.Visibility != Visibility.Visible || !IsVisible || previewHost.HandleValue == nint.Zero) return;
         int generation = ++previewSequence; previewCancellation?.Cancel(); previewCancellation?.Dispose();
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token); previewCancellation = cancellation;
         await previewGate.WaitAsync();
