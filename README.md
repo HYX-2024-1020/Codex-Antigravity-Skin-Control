@@ -38,6 +38,8 @@ macOS 版需要 macOS 13 或更新版本、Node.js 22 或更新版本和对应�
 
 两个 Windows 完整包都读取 Steam 的各个库、默认作品和自制项目。选择场景或网页作品时，控制台调用本机 Wallpaper Engine 在独立窗口实时渲染，预览和应用均使用完整合成画面。独立窗口不转发鼠标交互，动画进度可能与桌面不同。要离线播放时，在 Codex 的壁纸管理中生成离线视频，或在 Antigravity 的作品卡片点击「生成动态视频」，后者通过本机 Wallpaper Engine 渲染 10 秒的 1080p 静音片段。
 
+Windows 两个控制台共享静音偏好。在 `%LOCALAPPDATA%\ChatGptSkinStudio\settings.json` 中将 `MuteAllWallpapers` 设为 `true`，预览、应用或录制场景时会让 Wallpaper Engine 静音，包括桌面壁纸。默认关闭此选项。关闭后可在引擎中手动恢复声音。
+
 对于 HEVC、AV1、WebM、MKV 等素材，可把支持 libx264 的 FFmpeg 加入 PATH，或放在 %LOCALAPPDATA%/ChatGptSkinStudio/tools/ffmpeg.exe。首次转换可能需要几分钟，兼容副本保存在 %LOCALAPPDATA%/ChatGptSkinStudio/compatible，视频最长边限制为 1920 像素。原文件保留在原目录。
 
 ### Antigravity 首次连接

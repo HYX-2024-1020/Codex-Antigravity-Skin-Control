@@ -84,6 +84,7 @@ internal sealed class Preferences
     public bool ResumeOnClient { get; set; } = true;
     public string SelectedId { get; set; } = "builtin-aurora";
     public string AppliedId { get; set; } = "";
+    public bool MuteAllWallpapers { get; set; }
     public bool AutoApply { get; set; }
     public string UiTheme { get; set; } = "light";
     public bool LibraryCollapsed { get; set; }
