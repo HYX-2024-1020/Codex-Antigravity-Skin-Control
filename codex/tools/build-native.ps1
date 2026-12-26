@@ -24,7 +24,7 @@ $previousInclude=$env:INCLUDE; $previousLib=$env:LIB
 try {
  $env:INCLUDE=(Join-Path $msvc 'include'),(Join-Path $sdk "Include\$sdkVersion\ucrt"),(Join-Path $sdk "Include\$sdkVersion\shared"),(Join-Path $sdk "Include\$sdkVersion\um"),(Join-Path $sdk "Include\$sdkVersion\winrt"),(Join-Path $sdk "Include\$sdkVersion\cppwinrt") -join ';'
  $env:LIB=(Join-Path $msvc 'lib\x64'),(Join-Path $sdk "Lib\$sdkVersion\ucrt\x64"),(Join-Path $sdk "Lib\$sdkVersion\um\x64") -join ';'
- & (Join-Path $msvc 'bin\Hostx64\x64\cl.exe') /nologo /std:c++17 /EHsc /MT /O2 /DUNICODE /D_UNICODE /utf-8 (Join-Path $projectRoot 'native\renderer.cpp') ('/Fo'+(Join-Path $output 'SkinRenderer.obj')) ('/Fe'+(Join-Path $output 'SkinRenderer.exe')) /link /SUBSYSTEM:CONSOLE user32.lib windowsapp.lib d3d11.lib dxgi.lib d3dcompiler.lib dcomp.lib dwmapi.lib windowscodecs.lib mfplat.lib mfreadwrite.lib mfuuid.lib runtimeobject.lib
+ & (Join-Path $msvc 'bin\Hostx64\x64\cl.exe') /nologo /std:c++17 /EHsc /MT /O2 /DUNICODE /D_UNICODE /utf-8 (Join-Path $projectRoot 'native\renderer.cpp') ('/Fo'+(Join-Path $output 'SkinRenderer.obj')) ('/Fe'+(Join-Path $output 'SkinRenderer.exe')) /link /SUBSYSTEM:CONSOLE user32.lib ole32.lib windowsapp.lib d3d11.lib dxgi.lib d3dcompiler.lib dcomp.lib dwmapi.lib windowscodecs.lib mfplat.lib mfreadwrite.lib mfuuid.lib runtimeobject.lib
  if ($LASTEXITCODE -ne 0) { throw 'Native renderer compilation failed.' }
 } finally { $env:INCLUDE=$previousInclude; $env:LIB=$previousLib }
 Write-Output (Join-Path $output 'SkinRenderer.exe')

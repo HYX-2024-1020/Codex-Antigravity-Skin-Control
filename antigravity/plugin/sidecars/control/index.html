@@ -577,6 +577,7 @@
     .library-body.preview-open { grid-template-columns:minmax(150px,238px) minmax(0,1fr); }
     #skin-studio #workshop-results { margin:0!important; max-height:68vh!important; grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr)); }
     #skin-studio #workshop-results button { display:flex; flex-direction:column; align-items:start; gap:8px; border:1px solid #dce1e5!important; background:#fafbfc!important; padding:8px; font:inherit; cursor:pointer; }
+    #skin-studio #workshop-results button[hidden] { display:none!important; }
     #skin-studio #workshop-results button[aria-pressed=true] { background:#dfefea!important; border-color:#226c59!important; }
     #skin-studio #workshop-results img { height:auto; aspect-ratio:16/9; }
     #skin-studio .preview-open #workshop-results { grid-template-columns:1fr; }
@@ -1209,6 +1210,7 @@
     let md3LastKey = "";
 
     async function extractMd3ColorFromMedia(rawUrl, type) {
+      if (rawUrl?.startsWith("engine-live:")) return;
       const key = (rawUrl || "") + "|" + (type || "");
       // 状态每 4 秒轮询一次，同一张壁纸不要反复下载取色
       if (key === md3LastKey) return;
@@ -1845,12 +1847,14 @@
       emitChange();
     }
 
+    let selectionVersion = 0;
     const workshopButton = document.getElementById("workshop-open");
     const workshopResults = document.getElementById("workshop-results");
     workshopButton.onclick = async () => {
       workshopResults.hidden = !workshopResults.hidden;
       if (workshopResults.hidden || workshopResults.querySelector("button")) return;
-      workshopResults.textContent = "正在读取创意工坊…";
+      selectionVersion++;
+      workshopResults.textContent = "正在读取 Wallpaper Engine 壁纸库…";
       try {
         const response = await fetch("/api/workshop");
         if (!response.ok) throw new Error("无法读取壁纸库");
@@ -1871,16 +1875,62 @@
           }
           const label = document.createElement("span");
           label.className = "browse-name";
-          label.textContent = wallpaper.title + (wallpaper.kind === "video" ? " · 视频" : " · 预览图");
+          const type = {video:"视频", image:"原图", scene:"场景", web:"网页"}[wallpaper.kind] || "其他";
+          const caption = wallpaper.title + " · " + type + (wallpaper.problem && wallpaper.resolve && ["scene","web"].includes(wallpaper.kind) ? " · 需渲染" : "");
+          label.textContent = caption;
+          button.title = wallpaper.problem || caption;
           button.append(label);
-          button.onclick = () => {
+          async function selectProject(record) {
+            const version = ++selectionVersion;
+            let selected = wallpaper;
             if (location.search === "?desktop") {
-              workshopResults.dispatchEvent(new CustomEvent("select-wallpaper", {detail:{wallpaper,button}}));
+              workshopResults.dispatchEvent(new CustomEvent("preparing-wallpaper", {detail: {button}}));
+            }
+            try {
+              if (!record && wallpaper.problem) throw new Error(wallpaper.problem);
+              if (wallpaper.resolve) {
+                label.textContent = caption + (record ? " · 正在录制…" : " · 正在读取或转换…");
+                const query = new URLSearchParams({id: wallpaper.id, record: record ? "1" : "0"});
+                const response = await fetch("/api/workshop/resolve?" + query, {
+                  method: "POST", headers: {"X-Skin-Media": "1"}
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error);
+                selected = {...wallpaper, ...result};
+              }
+            } catch (error) {
+              if (version === selectionVersion) {
+                label.textContent = caption + " · " + error.message;
+                button.title = error.message;
+              }
+              return;
+            } finally {
+              if (version !== selectionVersion || label.textContent.endsWith("…")) label.textContent = caption;
+            }
+            if (version !== selectionVersion || !button.isConnected) return;
+            if (location.search === "?desktop") {
+              workshopResults.dispatchEvent(new CustomEvent("select-wallpaper", {detail:{wallpaper:selected,button}}));
               return;
             }
-            applyWallpaperPath(wallpaper.media);
+            applyWallpaperPath(selected.media);
             workshopResults.hidden = true;
-          };
+          }
+          button.onclick = () => selectProject(false);
+          if (wallpaper.resolve && ["scene","web"].includes(wallpaper.kind)) {
+            const record = document.createElement("span");
+            record.textContent = "生成动态视频";
+            record.tabIndex = 0;
+            record.setAttribute("role", "button");
+            record.style.cssText = "font-size:12px;color:#226c59;text-decoration:underline";
+            record.onclick = event => {
+              event.stopPropagation();
+              if (confirm("使用 Wallpaper Engine 在独立窗口渲染 10 秒静音视频？")) selectProject(true);
+            };
+            record.onkeydown = event => {
+              if (event.key === "Enter" || event.key === " ") { event.preventDefault(); record.click(); }
+            };
+            button.append(record);
+          }
           workshopResults.append(button);
         }
         if (!wallpapers.length) workshopResults.textContent = "没有找到已下载的壁纸。";
@@ -2240,6 +2290,9 @@ let pending=null;
 let previous;
 function setPreview(open){
   figure.hidden=!open;
+  if (!open) el("studio-preview").querySelector("img")?.removeAttribute("src");
+  previous = undefined;
+  refreshStudioPreview();
   libraryBody.classList.toggle("preview-open",open);
   el("library-toggle").textContent=open?"收起预览":"展开预览";
 }
@@ -2258,6 +2311,8 @@ function filterLibrary(){
 }
 el("library-search").oninput=filterLibrary;
 async function scan(){
+  pending=null;
+  refreshStudioPreview();
   el("library-scan").disabled=true;
   try {
     workshopResults.replaceChildren();
@@ -2272,6 +2327,10 @@ el("library-path").onclick=()=>{
   inputWallpaperUrl.scrollIntoView({block:"center"});
   inputWallpaperUrl.focus();
 };
+workshopResults.addEventListener("preparing-wallpaper", () => {
+  pending = null;
+  refreshStudioPreview();
+});
 workshopResults.addEventListener("select-wallpaper",({detail})=>{
   pending=detail.wallpaper;
   for(const row of workshopResults.querySelectorAll("button"))row.setAttribute("aria-pressed",String(row===detail.button));
@@ -2290,17 +2349,33 @@ function refreshStudioPreview(){
   const src=pending?.media || (enabled && type!=="none"?url:"");
   const kind=pending?.kind || type;
   const name=pending?.title || (src?src.split(/[\\/]/).pop().split("?")[0]:"未启用壁纸");
-  applyButton.disabled=!pending;
-  const key=JSON.stringify([src,kind,name]);
+  const key=JSON.stringify([src,kind,name,pending?.description]);
   if(previous===key)return;
+  applyButton.disabled=!pending;
   previous=key;
   const box=el("studio-preview");
+  box.querySelector("img")?.removeAttribute("src");
   box.replaceChildren();
-  el("studio-name").textContent=name;
-  if(!src)return;
+  el("studio-name").textContent=pending?.description ? name + " · " + pending.description : name;
+  if(!src || (figure.hidden && src.startsWith("engine-live:"))) return;
   const media=document.createElement(kind==="video"?"video":"img");
   if(kind==="video"){media.muted=true;media.controls=true;media.preload="metadata";media.playsInline=true;}
   else media.alt=name;
+  if (src.startsWith("engine-live:")) {
+    applyButton.disabled = true;
+    el("studio-name").textContent = name + " · 正在渲染完整场景…";
+    media.onload = () => {
+      if (!media.isConnected) return;
+      el("studio-name").textContent = name + " · Wallpaper Engine 实时合成";
+      applyButton.disabled = !pending;
+    };
+  }
+  media.onerror=()=>{
+    if (media.isConnected && pending) {
+      applyButton.disabled=true;
+      el("studio-name").textContent=name + (src.startsWith("engine-live:") ? " · 场景未就绪，请确认 Wallpaper Engine 已运行" : " · 解码失败，请检查 FFmpeg 或生成动态视频");
+    }
+  };
   media.src=resolveMediaSrc(src);
   box.append(media);
 }

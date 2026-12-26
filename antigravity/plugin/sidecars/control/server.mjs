@@ -3,7 +3,8 @@ import { readFile, writeFile, stat, mkdir, readdir, access, chmod, realpath, rm,
 import { constants as FS_CONSTANTS, createReadStream, createWriteStream, existsSync, watch } from "node:fs";
 import { join, dirname, basename, extname, resolve as resolvePath, relative, isAbsolute, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
 import { createHash, randomUUID } from "node:crypto";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
@@ -876,6 +877,7 @@ function hostDomApply(config, sidecarPort) {
     }
 
     const resolvedUrl = resolveMediaUrl(wp.url);
+    if (img && (!wpOn || wp.type !== "image")) img.removeAttribute("src");
     if (video && !video.wallpaperPlayback) {
       const lifecycle = new AbortController();
       const options = { signal: lifecycle.signal };
@@ -955,6 +957,7 @@ async function hostDomUpdateTitleBar(active) {
 }
 
 function hostDomEject() {
+  document.getElementById("ag-wallpaper-img")?.removeAttribute("src");
   document.getElementById("ag-user-theme")?.remove();
 
   const wp = document.getElementById("ag-wallpaper-container");
@@ -1370,7 +1373,7 @@ async function allowedMediaPath(raw) {
       } catch {}
     }
   }
-  return workshopMediaPath(raw);
+  return await engineFile(normalizeLocalPath(raw)) || workshopMediaPath(raw);
 }
 
 async function importWallpaper(req, res, url) {
@@ -1403,6 +1406,117 @@ async function importWallpaper(req, res, url) {
   }
 }
 
+const mediaReader = join(__dirname, "../../media-win/ChatGptSkinStudio.exe");
+const hasReader = process.platform === "win32" && existsSync(mediaReader);
+const runReader = promisify(execFile);
+const projectMedia = new Map();
+const pendingMedia = new Map();
+const liveScenes = new Map();
+const selectedScenes = new Set();
+
+// Both the preview and the host subscribe to the same Wallpaper Engine window.
+function subscribeScene(id, response) {
+  let scene = liveScenes.get(id);
+  if (!scene) {
+    if (liveScenes.size >= 4) return response.writeHead(429).end();
+    const child = spawn(mediaReader, ["--engine-stream", id], {
+      windowsHide: true, stdio: ["pipe", "pipe", "ignore"]
+    });
+    scene = {child, viewers: new Set(), timer: null};
+    liveScenes.set(id, scene);
+    const finish = () => {
+      if (liveScenes.get(id) !== scene) return;
+      liveScenes.delete(id);
+      clearTimeout(scene.timer);
+      child.stdin.end();
+      for (const viewer of scene.viewers) {
+        if (!viewer.headersSent) viewer.writeHead(503);
+        viewer.end();
+      }
+    };
+    child.on("error", finish);
+    child.on("exit", finish);
+    child.stdin.on("error", finish);
+    let buffer = Buffer.alloc(0);
+    child.stdout.on("data", chunk => {
+      buffer = buffer.length ? Buffer.concat([buffer, chunk]) : chunk;
+      while (buffer.length >= 4) {
+        const length = buffer.readUInt32LE(0);
+        if (!length || length > 16 * 1024 * 1024) return finish();
+        if (buffer.length < length + 4) return;
+        const frame = buffer.subarray(4, 4 + length);
+        buffer = buffer.subarray(4 + length);
+        for (const viewer of scene.viewers) {
+          if (viewer.destroyed || viewer.writableNeedDrain) continue;
+          if (!viewer.headersSent) viewer.writeHead(200, {
+            "Content-Type": "multipart/x-mixed-replace; boundary=skinframe",
+            "Cache-Control": "no-store"
+          });
+          viewer.write("--skinframe\r\nContent-Type: image/jpeg\r\nContent-Length: " + length + "\r\n\r\n");
+          viewer.write(frame);
+          viewer.write("\r\n");
+        }
+      }
+    });
+  }
+  clearTimeout(scene.timer);
+  scene.viewers.add(response);
+  response.once("close", () => {
+    scene.viewers.delete(response);
+    if (scene.viewers.size || liveScenes.get(id) !== scene) return;
+    scene.timer = setTimeout(() => {
+      liveScenes.delete(id);
+      scene.child.stdin.end();
+    }, 500);
+  });
+}
+let inventoryRequest;
+
+async function engineCommand(command, ...args) {
+  await mkdir(CONFIG_DIR, { recursive: true });
+  const report = join(CONFIG_DIR, "media-" + randomUUID() + ".json");
+  try {
+    await runReader(mediaReader, [command, ...args, report], { windowsHide: true, timeout: 960000 });
+    return JSON.parse(await readFile(report, "utf8"));
+  } catch {
+    const error = await readFile(report + ".error.txt", "utf8").catch(() => "");
+    throw new Error(error.split(/\r?\n/)[0].replace(/^System\.\w+: /, "") || "无法读取壁纸，请检查安装和原素材。");
+  } finally {
+    await Promise.all([report, report + ".error.txt"].map(file => rm(file, {force:true}).catch(() => {})));
+  }
+}
+
+async function engineInventory() {
+  if (!inventoryRequest) {
+    inventoryRequest = engineCommand("--engine-inventory").then(items => {
+      const projects = items.map(item => ({
+        id: item.Id, title: item.Title, kind: item.Kind, preview: item.Preview,
+        media: ["image","video"].includes(item.Kind) ? item.Path : null,
+        problem: item.Problem, resolve: true
+      }));
+      projectMedia.clear();
+      for (const project of projects) projectMedia.set(project.id, project);
+      return projects;
+    }).finally(() => { inventoryRequest = null; });
+  }
+  return inventoryRequest;
+}
+
+async function engineFile(file) {
+  if (!hasReader || !isAbsolute(file) || !IMPORT_MEDIA.has(extname(file).toLowerCase())) return null;
+  const canonical = await realpath(file).catch(() => null);
+  if (!canonical || relative(file, canonical) !== "") return null;
+  const data = join(process.env.LOCALAPPDATA || join(os.homedir(), "AppData/Local"), "ChatGptSkinStudio");
+  const local = relative(data, canonical).split(sep).join("/");
+  if (/^(?:extracted\/[a-f0-9]{24}\/original\.(?:png|jpg|mp4|webm|m4v)|compatible\/[a-f0-9]{24}\.(?:mp4|png)|engine-recordings\/wallpaper-[a-f0-9]{24}\.mp4)$/i.test(local))
+    return canonical;
+  if (!projectMedia.size) await engineInventory().catch(() => {});
+  for (const project of projectMedia.values()) {
+    if ([project.preview, project.media].some(path => path && relative(path, canonical) === "")) return canonical;
+  }
+  return null;
+}
+
 async function workshopMediaPath(raw) {
   const file = normalizeLocalPath(raw);
   if (!isAbsolute(file) || !WORKSHOP_MEDIA.has(extname(file).toLowerCase())) return null;
@@ -1421,16 +1535,18 @@ async function workshopMediaPath(raw) {
 }
 
 async function workshopWallpapers() {
+  if (hasReader) return engineInventory();
   const directories = await readdir(WORKSHOP_ROOT, { withFileTypes: true });
   const projects = await Promise.all(directories.filter(entry => entry.isDirectory() && /^\d+$/.test(entry.name)).map(async entry => {
     try {
       const folder = join(WORKSHOP_ROOT, entry.name);
       const project = JSON.parse((await readFile(join(folder, "project.json"), "utf8")).replace(/^\uFEFF/, ""));
-      const kind = String(project.type).toLowerCase();
+      const kind = String(project.type || "image").toLowerCase();
       const preview = typeof project.preview === "string" ? await workshopMediaPath(join(folder, project.preview)) : null;
-      const media = kind === "video" && typeof project.file === "string" ? await workshopMediaPath(join(folder, project.file)) : preview;
-      if (!media) return null;
-      return { id: entry.name, title: project.title || entry.name, kind, media, preview };
+      const candidate = typeof project.file === "string" ? join(folder, project.file) : "";
+      const media = dirname(candidate) === folder ? await workshopMediaPath(candidate) : null;
+      return { id: entry.name, title: String(project.title || entry.name), kind, media, preview,
+        problem: media ? "" : "此版本只能显示封面，请用完整 Windows 包提取场景或导入渲染后的视频。" };
     } catch {
       return null;
     }
@@ -1478,6 +1594,38 @@ const server = createServer(async (req, res) => {
   }
   if (url.pathname === "/api/browse") {
     res.writeHead(404).end();
+    return;
+  }
+  if (url.pathname === "/api/workshop/resolve" && req.method === "POST") {
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    const id = url.searchParams.get("id");
+    const project = projectMedia.get(id);
+    const record = url.searchParams.get("record") === "1";
+    if (!hasReader || !project || req.headers["x-skin-media"] !== "1" ||
+        !['127.0.0.1:' + PORT, 'localhost:' + PORT].includes(req.headers.host) ||
+        (record && !["scene", "web"].includes(project.kind))) {
+      res.writeHead(403).end(JSON.stringify({error:"请从本机壁纸库选择作品。"}));
+      return;
+    }
+    if (!record && ["scene", "web"].includes(project.kind)) {
+      selectedScenes.add(id);
+      res.end(JSON.stringify({media: "engine-live:" + id, kind: "image", description: "Wallpaper Engine · 实时合成"}));
+      return;
+    }
+    const key = id + (record ? ":record" : "");
+    try {
+      if (!pendingMedia.has(key)) {
+        if (record && [...pendingMedia.keys()].some(item => item.endsWith(":record"))) throw new Error("已有场景正在录制，请稍后再试。");
+        if (pendingMedia.size >= 2) throw new Error("正在处理其他壁纸，请稍后再试。");
+        pendingMedia.set(key, engineCommand(record ? "--engine-record" : "--engine-media", id)
+          .finally(() => pendingMedia.delete(key)));
+      }
+      const result = await pendingMedia.get(key);
+      if (!(await engineFile(result.Path))) throw new Error("请安装 FFmpeg 以转换此格式。");
+      res.end(JSON.stringify({media: result.Path, kind: result.Kind, description: result.Description}));
+    } catch (error) {
+      res.writeHead(422).end(JSON.stringify({error: error.message}));
+    }
     return;
   }
   if (url.pathname === "/api/workshop" && req.method === "GET") {
@@ -1802,7 +1950,18 @@ const server = createServer(async (req, res) => {
 
   // API: Stream local video / image media file
   if (url.pathname === "/api/media" && req.method === "GET") {
-    const filePath = await allowedMediaPath(url.searchParams.get("file"));
+    const file = url.searchParams.get("file");
+    const live = /^engine-live:(wallpaper-[A-F0-9]{24})$/.exec(file);
+    if (hasReader && live) {
+      const id = live[1];
+      if (!selectedScenes.has(id) && (await getOrCreateConfig()).wallpaper?.url !== file) {
+        res.writeHead(403).end();
+        return;
+      }
+      if (!res.destroyed) subscribeScene(id, res);
+      return;
+    }
+    const filePath = await allowedMediaPath(file);
     if (!filePath) { res.writeHead(404).end(); return; }
     const info = await checkMediaFile(filePath);
 

@@ -32,9 +32,15 @@ macOS 版需要 macOS 13 或更新版本、Node.js 22 或更新版本和对应�
 
 使用 v1.4.2 起的 ZIP 升级时，先完全退出旧版控制台与皮肤后台。升级 Antigravity 版还需退出 Antigravity。运行 `Install.cmd`，按提示输入 `Y`，安装器会刷新桌面快捷方式、保留个人设置，并显示旧程序和插件的备份路径。使用 v1.4.1 或更早的 ZIP 重装时，请先备份并移开旧程序、插件和桌面快捷方式。
 
-**Codex** 支持本地图片、视频、Wallpaper Engine 素材库、遮罩和对话气泡毛玻璃。在「设置与连接」可以暂停皮肤、恢复原样或管理壁纸库。部分场景需要提取或生成离线视频，支持情况取决于素材。
+**Codex** 支持本地图片、视频、Wallpaper Engine 素材库、遮罩和对话气泡毛玻璃。在「设置与连接」可以暂停皮肤、恢复原样或管理壁纸库。场景实时播放需要安装 Wallpaper Engine。
 
-**Antigravity** 支持工坊视频和静态预览，提供壁纸开关、亮度、对比度、饱和度、播放速度，以及玻璃透明度、雾化、边框、圆角和配色。场景类作品使用作者提供的预览图。首次安装需要选择自己的壁纸。
+**Antigravity** 的 Windows 完整包支持场景实时预览和应用，提供壁纸开关、亮度、对比度、饱和度、播放速度，以及玻璃透明度、雾化、边框、圆角和配色。首次安装需要选择自己的壁纸。
+
+两个 Windows 完整包都读取 Steam 的各个库、默认作品和自制项目。选择场景或网页作品时，控制台调用本机 Wallpaper Engine 在独立窗口实时渲染，预览和应用均使用完整合成画面。独立窗口不转发鼠标交互，动画进度可能与桌面不同。要离线播放时，在 Codex 的壁纸管理中生成离线视频，或在 Antigravity 的作品卡片点击「生成动态视频」，后者通过本机 Wallpaper Engine 渲染 10 秒的 1080p 静音片段。
+
+Windows 两个控制台共享静音偏好。在 `%LOCALAPPDATA%\ChatGptSkinStudio\settings.json` 中将 `MuteAllWallpapers` 设为 `true`，预览、应用或录制场景时会让 Wallpaper Engine 静音，包括桌面壁纸。默认关闭此选项。关闭后可在引擎中手动恢复声音。
+
+对于 HEVC、AV1、WebM、MKV 等素材，可把支持 libx264 的 FFmpeg 加入 PATH，或放在 %LOCALAPPDATA%/ChatGptSkinStudio/tools/ffmpeg.exe。首次转换可能需要几分钟，兼容副本保存在 %LOCALAPPDATA%/ChatGptSkinStudio/compatible，视频最长边限制为 1920 像素。原文件保留在原目录。
 
 ### Antigravity 首次连接
 
@@ -55,7 +61,7 @@ macOS 版需要 macOS 13 或更新版本、Node.js 22 或更新版本和对应�
 ./distribution/package-win.ps1
 ```
 
-两个 ZIP 和 `SHA256SUMS.txt` 写入 `dist/windows/`。只构建 Antigravity 版可运行 `./distribution/package-win.ps1 -AntigravityOnly`，使用 Windows x64 自带的 .NET Framework 编译器，校验文件为 `SHA256SUMS-antigravity.txt`。PR 的 GitHub Actions 产物也包含两平台的 ZIP 和校验文件。
+两个 ZIP 和 `SHA256SUMS.txt` 写入 `dist/windows/`。仅构建不带 Windows 场景提取器的轻量版 Antigravity 可运行 `./distribution/package-win.ps1 -AntigravityOnly`，使用 Windows x64 自带的 .NET Framework 编译器，校验文件为 `SHA256SUMS-antigravity.txt`。PR 的 GitHub Actions 产物也包含两平台的 ZIP 和校验文件。
 
 ## 版本
 

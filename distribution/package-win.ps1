@@ -48,6 +48,10 @@ try {
     $null = & (Join-Path $root 'antigravity\launcher\build.ps1') -OutputDirectory (Join-Path $antigravity 'app')
     Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination (Join-Path $antigravity 'app')
     Copy-Item -LiteralPath $plugin -Destination (Join-Path $antigravity 'plugin') -Recurse
+    if (!$AntigravityOnly) {
+        # Ship the same offline reader and native recorder so either ZIP works independently.
+        Copy-Item -LiteralPath $PublishDirectory -Destination (Join-Path $antigravity 'plugin\media-win') -Recurse
+    }
     New-SkinArchive $antigravity 'AntigravitySkin-win-x64.zip'
     $archives = @('AntigravitySkin-win-x64.zip')
 

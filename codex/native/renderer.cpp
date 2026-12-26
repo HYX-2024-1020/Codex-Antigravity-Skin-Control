@@ -192,7 +192,7 @@ public:
   auto multithread=device.as<ID3D10Multithread>();multithread->SetMultithreadProtected(TRUE);
   phase="media";
   media=std::make_unique<Media>(device.get(),context.get(),c);
-  if(c.mode==L"probe"||c.mode==L"record")return;
+  if(c.mode==L"probe"||c.mode==L"record"||c.mode==L"stream")return;
   if(c.target){VerifyWindow(c.target,c.targetPid);clientCapture=std::make_unique<Capture>(device.get(),c.target);}
   if(c.mode==L"preview"){
    if(!IsWindow(c.parentWindow))Fail("preview_closed");RECT r{};GetClientRect(c.parentWindow,&r);width=std::max(1L,r.right);height=std::max(1L,r.bottom);
@@ -208,6 +208,19 @@ public:
   Handle stop(c.stopEvent.empty()?nullptr:OpenEventW(SYNCHRONIZE,FALSE,c.stopEvent.c_str()));
   if(!c.stopEvent.empty()&&!stop.value)Fail("stop_channel_missing");
   auto lastReport=Clock::now();auto hiddenAt=Clock::time_point{};bool quit=false;
+  if(c.mode==L"stream"){
+   SceneStream stream;
+   while(parent->Alive() && WaitForSingleObject(stop.value,0)!=WAIT_OBJECT_0){
+    watchdog.Pulse();
+    auto began=Clock::now();
+    if(media->Update() && media->view){
+     stream.Write(device.get(),context.get(),media->Texture());
+     if(++frames==3) Status(c,L"ready",media->width,media->height,media->width,media->height,frames);
+    }
+    std::this_thread::sleep_until(began+std::chrono::milliseconds(33));
+   }
+   return;
+  }
   if(c.mode==L"record"){
    while(!media->view){watchdog.Pulse();media->Update();if(Seconds(started)>12)Fail("scene_no_frames");if(!parent->Alive()||WaitForSingleObject(stop.value,0)==WAIT_OBJECT_0)Fail("record_cancelled");Sleep(10);}
    VideoRecorder recorder(device.get(),media->Texture(),c.recordPath,media->width,media->height);

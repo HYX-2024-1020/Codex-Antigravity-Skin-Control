@@ -56,7 +56,9 @@ internal sealed class NativeSession : IAsyncDisposable
             _ = process.Handle; // Keep the original process handle: never kill a reused PID.
             bool guardian = request.TryGetValue("mode", out var requestedMode) && (string?)requestedMode == "guard";
             if (!guardian) job.Assign(process.Handle); // A scene guardian must survive owner death briefly to close its unique engine window.
-            _ = process.StandardOutput.ReadToEndAsync();
+            if (request["mode"] as string == "stream")
+                _ = process.StandardOutput.BaseStream.CopyToAsync(Console.OpenStandardOutput());
+            else _ = process.StandardOutput.ReadToEndAsync();
             session = new NativeSession(process, stop, directory, process.StandardError.ReadToEndAsync(), job, guardian);
             var timer = Stopwatch.StartNew();
             while (timer.Elapsed < TimeSpan.FromSeconds(18))
@@ -127,6 +129,7 @@ internal sealed class NativeSession : IAsyncDisposable
         };
     }
 
+    internal const string VideoDecodeError = "视频解码失败，请检查编码或安装 FFmpeg。";
     internal static string FriendlyError(string code)
     {
         if (code.Contains("record_encoder") || code.Contains("record_finalize")) return "系统未能生成 H.264 视频。可尝试较低的生成分辨率，静态原图仍可直接使用。诊断：" + code;
@@ -134,7 +137,7 @@ internal sealed class NativeSession : IAsyncDisposable
         if (code.Contains("resize")) return "窗口尺寸尚未稳定，皮肤层已退出以保留原界面的正常点击。尺寸稳定后可重新应用。";
         if (code.Contains("intro_video")) return "启动动画文件已移动或不存在，请在启动动画页重新选择。";
         if (code.Contains("media_missing")) return "素材已移动或不存在，请重新识别或导入。";
-        if (code.Contains("video") || code.Contains("graphics_c00d")) return "此视频未能实际解码。请使用标准 H.264 MP4；其他编码取决于系统已安装的解码器。";
+        if (code.Contains("video") || code.Contains("graphics_c00d")) return VideoDecodeError;
         if (code.Contains("scene")) return "没有读取到可用的离线壁纸原素材；请重新识别本地项目或导入原图、视频。";
         if (code.Contains("client_unverified") || code.Contains("window_changed") || code.Contains("process_changed")) return "客户端窗口已变化，请重新检查当前官方客户端。";
         if (code.Contains("input_intercepted")) return "背景层的输入穿透未通过核验，本次应用已取消。";
