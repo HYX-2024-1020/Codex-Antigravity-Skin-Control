@@ -188,7 +188,7 @@ public partial class MainWindow : Window
             PreviewContainer.Visibility = Visibility.Hidden; PreviewPlaceholder.Visibility = Visibility.Visible;
             if (selected is null) { PreviewMessage.Text = "选择壁纸后查看实际画面。"; return; }
             var asset = selected;
-            PreviewMessage.Text = asset.Usable ? asset.Kind is "scene" or "web" ? "正在从本地壁纸提取高清原素材，无需启动 Wallpaper Engine…" : "正在读取原素材…" : asset.Problem;
+            PreviewMessage.Text = asset.Usable ? asset.Kind is "scene" or "web" ? "正在通过 Wallpaper Engine 渲染完整场景…" : "正在读取原素材…" : asset.Problem;
             if (!asset.Usable) { ResolutionText.Text = "原素材不可直接读取"; return; }
             ClientWindow? target = PreviewMode.SelectedIndex == 1 ? DesktopClient.Find() : null;
             if (target?.Minimized == true) target = null;
@@ -210,7 +210,7 @@ public partial class MainWindow : Window
         if(selected is { Kind: "builtin", Preset: 3 }){ResolutionText.Text=$"原创场景 {state.SourceWidth} × {state.SourceHeight} · 实时烛光、夜雾与光点";return;}
         if(selected?.Kind=="builtin"){ResolutionText.Text=$"内置实时图形 · 按预览窗口 {state.Width} × {state.Height} 生成";return;}
         ResolutionText.Text = $"原素材 {state.SourceWidth} × {state.SourceHeight}  ·  预览 {state.Width} × {state.Height}" +
-            (state.Duration > 0 ? $"  ·  {state.Duration:0.#} 秒 · 静音循环" : selected?.Kind is "scene" or "web" ? "  ·  离线静态原图" : "");
+            (state.Duration > 0 ? $"  ·  {state.Duration:0.#} 秒 · 静音循环" : selected?.Kind is "scene" or "web" ? "  ·  Wallpaper Engine 实时合成" : "");
     }
     private void Appearance_Changed(object sender, RoutedEventArgs e)
     {
@@ -266,7 +266,7 @@ public partial class MainWindow : Window
 
     private void UpdateFitCaption()
     {
-        string source = (previewAssetId == selected?.Id ? preview?.Material?.Description : null) ?? (selected?.Kind == "scene" ? "离线场景原图，不含场景特效" : selected?.Kind == "web" ? "离线网页原素材，不运行网页脚本" : selected?.Detail.Length > 0 ? selected.Detail : "原始素材画面");
+        string source = (previewAssetId == selected?.Id ? preview?.Material?.Description : null) ?? (selected?.LiveScene == true ? "Wallpaper Engine 实时合成" : selected?.Detail.Length > 0 ? selected.Detail : "原始素材画面");
         source += "。";
         PreviewCaption.Text = source + (settings.Fit switch
         {
@@ -427,7 +427,7 @@ public partial class MainWindow : Window
         ClientStatus.Text = client is null ? "等待官方客户端" : client.Minimized ? "客户端已最小化" : $"客户端已识别 · {client.Width} × {client.Height}";
         ClientStatus.SetResourceReference(TextBlock.ForegroundProperty, client is null || client.Minimized ? "Muted" : "Accent");
         ConnectionDetail.Text = client is null ? "没有找到可见的官方客户端主窗口。从原来的官方入口打开即可；管理器不替换启动入口。" : client.Minimized ? "官方客户端正在运行，但窗口已最小化。恢复后即可直接设置皮肤。" : $"已验证官方安装身份，窗口 {client.Width} × {client.Height}。可以直接应用，无需关闭当前任务或重启客户端。";
-        ConnectionDetail.Text += "\n本地壁纸读取与离线提取不需要启动 Wallpaper Engine。" + (library.Roots.Count == 0 ? "可添加下载好的项目目录或Steam库。" : $"已识别 {library.Roots.Count} 个本地壁纸目录。");
+        ConnectionDetail.Text += "\n场景与网页由 Wallpaper Engine 实时渲染。" + (library.Roots.Count == 0 ? "可添加下载好的项目目录或Steam库。" : $"已识别 {library.Roots.Count} 个本地壁纸目录。");
     }
     private void Monitor_Tick(object? sender, EventArgs e)
     {

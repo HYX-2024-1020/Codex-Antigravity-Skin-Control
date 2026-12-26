@@ -1210,6 +1210,7 @@
     let md3LastKey = "";
 
     async function extractMd3ColorFromMedia(rawUrl, type) {
+      if (rawUrl?.startsWith("engine-live:")) return;
       const key = (rawUrl || "") + "|" + (type || "");
       // 状态每 4 秒轮询一次，同一张壁纸不要反复下载取色
       if (key === md3LastKey) return;
@@ -2289,6 +2290,9 @@ let pending=null;
 let previous;
 function setPreview(open){
   figure.hidden=!open;
+  if (!open) el("studio-preview").querySelector("img")?.removeAttribute("src");
+  previous = undefined;
+  refreshStudioPreview();
   libraryBody.classList.toggle("preview-open",open);
   el("library-toggle").textContent=open?"收起预览":"展开预览";
 }
@@ -2345,21 +2349,31 @@ function refreshStudioPreview(){
   const src=pending?.media || (enabled && type!=="none"?url:"");
   const kind=pending?.kind || type;
   const name=pending?.title || (src?src.split(/[\\/]/).pop().split("?")[0]:"未启用壁纸");
-  applyButton.disabled=!pending;
   const key=JSON.stringify([src,kind,name,pending?.description]);
   if(previous===key)return;
+  applyButton.disabled=!pending;
   previous=key;
   const box=el("studio-preview");
+  box.querySelector("img")?.removeAttribute("src");
   box.replaceChildren();
   el("studio-name").textContent=pending?.description ? name + " · " + pending.description : name;
-  if(!src)return;
+  if(!src || (figure.hidden && src.startsWith("engine-live:"))) return;
   const media=document.createElement(kind==="video"?"video":"img");
   if(kind==="video"){media.muted=true;media.controls=true;media.preload="metadata";media.playsInline=true;}
   else media.alt=name;
+  if (src.startsWith("engine-live:")) {
+    applyButton.disabled = true;
+    el("studio-name").textContent = name + " · 正在渲染完整场景…";
+    media.onload = () => {
+      if (!media.isConnected) return;
+      el("studio-name").textContent = name + " · Wallpaper Engine 实时合成";
+      applyButton.disabled = !pending;
+    };
+  }
   media.onerror=()=>{
     if (media.isConnected && pending) {
       applyButton.disabled=true;
-      el("studio-name").textContent=name + " · 解码失败，请检查 FFmpeg 或生成动态视频";
+      el("studio-name").textContent=name + (src.startsWith("engine-live:") ? " · 场景未就绪，请确认 Wallpaper Engine 已运行" : " · 解码失败，请检查 FFmpeg 或生成动态视频");
     }
   };
   media.src=resolveMediaSrc(src);

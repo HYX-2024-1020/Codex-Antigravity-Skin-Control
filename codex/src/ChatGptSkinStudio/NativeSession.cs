@@ -56,7 +56,9 @@ internal sealed class NativeSession : IAsyncDisposable
             _ = process.Handle; // Keep the original process handle: never kill a reused PID.
             bool guardian = request.TryGetValue("mode", out var requestedMode) && (string?)requestedMode == "guard";
             if (!guardian) job.Assign(process.Handle); // A scene guardian must survive owner death briefly to close its unique engine window.
-            _ = process.StandardOutput.ReadToEndAsync();
+            if (request["mode"] as string == "stream")
+                _ = process.StandardOutput.BaseStream.CopyToAsync(Console.OpenStandardOutput());
+            else _ = process.StandardOutput.ReadToEndAsync();
             session = new NativeSession(process, stop, directory, process.StandardError.ReadToEndAsync(), job, guardian);
             var timer = Stopwatch.StartNew();
             while (timer.Elapsed < TimeSpan.FromSeconds(18))

@@ -36,6 +36,8 @@ internal static class Program
             if (args.Length >= 3 && args[0] == "--inspect-wallpaper") return InspectAsync(args[1], args[2], true).GetAwaiter().GetResult();
             if (args.Length >= 3 && args[0] == "--inspect-media") return InspectAsync(args[1], args[2], false).GetAwaiter().GetResult();
             if (args.Length >= 3 && args[0] == "--extract-wallpaper") return ExtractAsync(args[1], args[2]).GetAwaiter().GetResult();
+            if (args.Length == 2 && args[0] == "--engine-stream")
+                return StreamAsync(args[1]).GetAwaiter().GetResult();
             if (args.Length == 2 && args[0] == "--engine-inventory")
             {
                 var library = Library.Scan(new Preferences { Directories = LocalStore.Load().Directories }, CancellationToken.None);
@@ -59,6 +61,7 @@ internal static class Program
         }
         catch (Exception ex)
         {
+            if (args.Length > 0 && args[0] == "--engine-stream") { LocalStore.Log("scene-stream", ex.Message); return 1; }
             if (args.Length > 1) { try { File.WriteAllText(args[^1] + ".error.txt", ex.ToString()); } catch { } }
             else MessageBox.Show(ex.Message, "ChatGPT Skin Studio");
             return 1;
@@ -86,13 +89,27 @@ internal static class Program
         var asset = wallpaper ? library.Items.FirstOrDefault(i => i.Id == "wallpaper-" + Library.Hash(Path.GetFullPath(source)) || string.Equals(i.Path, Path.GetFullPath(source), StringComparison.OrdinalIgnoreCase))
             : new SkinAsset("inspect", Path.GetFileName(source), Library.KindFor(source), Path.GetFullPath(source), "", "本地文件");
         if (asset is null || !asset.Usable) throw new InvalidOperationException(asset?.Problem ?? "没有识别到此壁纸。");
-            var material = await OfflineWallpaper.ResolveAsync(asset, CancellationToken.None);
-            var request = NativeSession.RequestFor(null, material.Kind, material.Path, "probe");
-            request["exportFrame"] = true;
-            await using var session = await NativeSession.StartAsync(request, CancellationToken.None);
-            await File.WriteAllTextAsync(report, JsonSerializer.Serialize(new { asset.Title, asset.Kind, Material = material, Session = session.DirectoryPath, State = session.ReadState() }));
-            return 0;
+        await using var lease = await RenderLease.StartAsync(asset, new Preferences(), null, "probe", nint.Zero, false, CancellationToken.None);
+        await File.WriteAllTextAsync(report, JsonSerializer.Serialize(new { asset.Title, asset.Kind, lease.Material, Session = lease.Session.DirectoryPath, State = lease.Session.ReadState() }));
+        return 0;
     }
+    private static async Task<int> StreamAsync(string id)
+    {
+        var library = Library.Scan(new Preferences { Directories = LocalStore.Load().Directories }, CancellationToken.None);
+        var project = library.Items.FirstOrDefault(item => item.Id == id && item.LiveScene && item.Usable)
+            ?? throw new InvalidOperationException("找不到此场景。");
+        var size = SceneRecording.DesktopSize();
+        double factor = Math.Min(1, 1920d / Math.Max(size.Width, size.Height));
+        await using var scene = await SceneRecording.OpenAsync(project, library.Engine,
+            (int)(size.Width * factor), (int)(size.Height * factor), true, CancellationToken.None);
+        var request = NativeSession.RequestFor(null, "window", "", "stream");
+        scene.Bind(request);
+        await using var session = await NativeSession.StartAsync(request, CancellationToken.None);
+        var closed = Console.OpenStandardInput().ReadAsync(new byte[1]).AsTask();
+        while (!closed.IsCompleted && session.Alive) await Task.WhenAny(closed, Task.Delay(250));
+        return 0;
+    }
+
     private static async Task<int> EngineMediaAsync(string id, string report, bool record)
     {
         var library = Library.Scan(new Preferences { Directories = LocalStore.Load().Directories }, CancellationToken.None);

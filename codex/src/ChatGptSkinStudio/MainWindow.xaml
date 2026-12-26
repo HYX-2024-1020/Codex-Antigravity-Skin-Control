@@ -216,7 +216,7 @@
      <WrapPanel Margin="0,12,0,0"><Button x:Name="RestoreHiddenButton" Content="恢复已移出的壁纸" Click="RestoreHidden_Click"/><TextBlock x:Name="HiddenCountText" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/></WrapPanel>
     </StackPanel></Border>
     <TextBlock Text="手动壁纸目录" FontSize="19" FontWeight="SemiBold" Margin="0,25,0,12"/><ListBox x:Name="DirectoryList" Height="115" Background="{DynamicResource Card}" Foreground="{DynamicResource Ink}" BorderBrush="{DynamicResource Line}"/><WrapPanel Margin="0,12,0,24"><Button Content="添加目录" Click="AddDirectory_Click"/><Button Content="移除所选目录" Click="RemoveDirectory_Click"/></WrapPanel>
-    <TextBlock Text="本地运行" FontSize="19" FontWeight="SemiBold"/><TextBlock Text="图片与现成视频直接读取；场景主图可离线提取。需要粒子、光效等实时效果时，可在壁纸库主动生成一段静音 MP4，之后使用本地副本，不再依赖 Wallpaper Engine。普通预览不会启动引擎，也不切换 Windows 桌面壁纸。" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" LineHeight="24" Margin="0,12,0,12"/>
+    <TextBlock Text="本地运行" FontSize="19" FontWeight="SemiBold"/><TextBlock Text="图片与现成视频直接读取。场景和网页会启动 Wallpaper Engine 在独立窗口实时渲染，不切换桌面壁纸。也可生成静音 MP4，之后离线播放。" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" LineHeight="24" Margin="0,12,0,12"/>
     <TextBlock Text="全局皮肤使用本机窗口合成，不修改官方安装文件。像素识别可能影响灰阶图片或自定义主题的局部颜色。客户端最小化时隐藏，窗口关闭后释放；视频默认静音。" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" LineHeight="24"/>
     <WrapPanel Margin="0,22,0,20"><Button Content="打开本地数据" Click="OpenData_Click"/><Button Content="使用说明" Click="Help_Click"/></WrapPanel>
    </StackPanel></ScrollViewer>

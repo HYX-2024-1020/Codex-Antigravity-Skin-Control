@@ -104,7 +104,7 @@ struct Config {
         }
         c.introSeconds = static_cast<float>(Number(j, L"introSeconds")); c.maxSeconds = static_cast<float>(Number(j, L"maxSeconds"));
         c.preset = static_cast<int>(Number(j, L"preset"));
-        if (c.mode != L"render" && c.mode != L"preview" && c.mode != L"probe" && c.mode != L"guard" && c.mode != L"record") Fail("invalid_mode");
+        if (c.mode != L"render" && c.mode != L"preview" && c.mode != L"probe" && c.mode != L"guard" && c.mode != L"record" && c.mode != L"stream") Fail("invalid_mode");
         if (c.kind != L"builtin" && c.kind != L"image" && c.kind != L"video" && c.kind != L"window") Fail("invalid_source");
         if (c.fit != L"glass-dark" && c.fit != L"glass-light" && c.fit != L"contain" && c.fit != L"cover" && c.fit != L"stretch") Fail("invalid_fit");
         if (c.status.empty() || !IsInside(c.status, file.parent_path()) || (!c.snapshot.empty() && !IsInside(c.snapshot, file.parent_path()))) Fail("invalid_output");
@@ -121,6 +121,7 @@ struct Config {
         if (!c.parentPid || !c.parentBirth || c.stopEvent.empty()) Fail("invalid_owner");
         if (c.mode == L"render" && (!c.target || !c.targetPid || !c.targetBirth)) Fail("invalid_client");
         if (c.mode == L"preview" && !c.parentWindow) Fail("invalid_preview");
+        if(c.mode==L"stream" && c.kind!=L"window") Fail("invalid_stream");
         if(c.mode==L"guard"&&(c.title.rfind(L"CGSS.Render.",0)!=0||!std::filesystem::path(c.enginePath).is_absolute()||!std::filesystem::is_regular_file(c.enginePath)))Fail("scene_identity");
         if(c.mode==L"record"&&(c.recordSeconds<1||c.recordSeconds>60||!IsInside(c.recordPath,file.parent_path())||std::filesystem::path(c.recordPath).extension()!=L".mp4"||std::filesystem::exists(c.recordPath)||c.kind==L"builtin"))Fail("invalid_record");
         return c;
@@ -285,6 +286,70 @@ inline void SavePng(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11Te
     } catch (...) { context->Unmap(staging.get(), 0); throw; }
     context->Unmap(staging.get(), 0);
 }
+// A length-prefixed JPEG stream lets the sidecar share one live scene across browser views.
+class SceneStream {
+    com_ptr<IWICImagingFactory> factory = create_instance<IWICImagingFactory>(CLSID_WICImagingFactory);
+    com_ptr<ID3D11Texture2D> staging;
+    UINT width = 0, height = 0;
+    static void Send(const void* source, DWORD length) {
+        auto bytes = static_cast<const BYTE*>(source);
+        while (length) {
+            DWORD sent = 0;
+            if (!WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), bytes, length, &sent, nullptr) || !sent) Fail("stream_closed");
+            bytes += sent;
+            length -= sent;
+        }
+    }
+public:
+    void Write(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11Texture2D* texture) {
+        D3D11_TEXTURE2D_DESC desc{};
+        texture->GetDesc(&desc);
+        if (!staging || width != desc.Width || height != desc.Height) {
+            width = desc.Width;
+            height = desc.Height;
+            desc.Usage = D3D11_USAGE_STAGING;
+            desc.BindFlags = desc.MiscFlags = 0;
+            desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+            staging = nullptr;
+            check_hresult(device->CreateTexture2D(&desc, nullptr, staging.put()));
+        }
+        context->CopyResource(staging.get(), texture);
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        check_hresult(context->Map(staging.get(), 0, D3D11_MAP_READ, 0, &mapped));
+        com_ptr<IStream> stream;
+        try {
+            check_hresult(CreateStreamOnHGlobal(nullptr, TRUE, stream.put()));
+            com_ptr<IWICBitmap> bitmap;
+            check_hresult(factory->CreateBitmapFromMemory(width, height, GUID_WICPixelFormat32bppBGRA,
+                mapped.RowPitch, mapped.RowPitch * height, static_cast<BYTE*>(mapped.pData), bitmap.put()));
+            com_ptr<IWICBitmapEncoder> encoder;
+            check_hresult(factory->CreateEncoder(GUID_ContainerFormatJpeg, nullptr, encoder.put()));
+            check_hresult(encoder->Initialize(stream.get(), WICBitmapEncoderNoCache));
+            com_ptr<IWICBitmapFrameEncode> frame;
+            check_hresult(encoder->CreateNewFrame(frame.put(), nullptr));
+            check_hresult(frame->Initialize(nullptr));
+            check_hresult(frame->SetSize(width, height));
+            auto format = GUID_WICPixelFormat24bppBGR;
+            check_hresult(frame->SetPixelFormat(&format));
+            com_ptr<IWICBitmapSource> bgr;
+            check_hresult(WICConvertBitmapSource(format, bitmap.get(), bgr.put()));
+            check_hresult(frame->WriteSource(bgr.get(), nullptr));
+            check_hresult(frame->Commit());
+            check_hresult(encoder->Commit());
+        } catch (...) { context->Unmap(staging.get(), 0); throw; }
+        context->Unmap(staging.get(), 0);
+        STATSTG stats{};
+        check_hresult(stream->Stat(&stats, STATFLAG_NONAME));
+        if (!stats.cbSize.QuadPart || stats.cbSize.QuadPart > 16 * 1024 * 1024) Fail("invalid_frame");
+        std::vector<BYTE> bytes(stats.cbSize.LowPart);
+        check_hresult(stream->Seek({}, STREAM_SEEK_SET, nullptr));
+        ULONG size = 0;
+        check_hresult(stream->Read(bytes.data(), stats.cbSize.LowPart, &size));
+        if (size != bytes.size()) Fail("short_frame");
+        Send(&size, sizeof(size));
+        Send(bytes.data(), size);
+    }
+};
 class Capture {
     IDirect3DDevice runtimeDevice{nullptr};
     GraphicsCaptureItem item{nullptr};

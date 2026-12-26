@@ -877,6 +877,7 @@ function hostDomApply(config, sidecarPort) {
     }
 
     const resolvedUrl = resolveMediaUrl(wp.url);
+    if (img && (!wpOn || wp.type !== "image")) img.removeAttribute("src");
     if (video && !video.wallpaperPlayback) {
       const lifecycle = new AbortController();
       const options = { signal: lifecycle.signal };
@@ -956,6 +957,7 @@ async function hostDomUpdateTitleBar(active) {
 }
 
 function hostDomEject() {
+  document.getElementById("ag-wallpaper-img")?.removeAttribute("src");
   document.getElementById("ag-user-theme")?.remove();
 
   const wp = document.getElementById("ag-wallpaper-container");
@@ -1409,6 +1411,65 @@ const hasReader = process.platform === "win32" && existsSync(mediaReader);
 const runReader = promisify(execFile);
 const projectMedia = new Map();
 const pendingMedia = new Map();
+const liveScenes = new Map();
+const selectedScenes = new Set();
+
+// Both the preview and the host subscribe to the same Wallpaper Engine window.
+function subscribeScene(id, response) {
+  let scene = liveScenes.get(id);
+  if (!scene) {
+    if (liveScenes.size >= 4) return response.writeHead(429).end();
+    const child = spawn(mediaReader, ["--engine-stream", id], {
+      windowsHide: true, stdio: ["pipe", "pipe", "ignore"]
+    });
+    scene = {child, viewers: new Set(), timer: null};
+    liveScenes.set(id, scene);
+    const finish = () => {
+      if (liveScenes.get(id) !== scene) return;
+      liveScenes.delete(id);
+      clearTimeout(scene.timer);
+      child.stdin.end();
+      for (const viewer of scene.viewers) {
+        if (!viewer.headersSent) viewer.writeHead(503);
+        viewer.end();
+      }
+    };
+    child.on("error", finish);
+    child.on("exit", finish);
+    child.stdin.on("error", finish);
+    let buffer = Buffer.alloc(0);
+    child.stdout.on("data", chunk => {
+      buffer = buffer.length ? Buffer.concat([buffer, chunk]) : chunk;
+      while (buffer.length >= 4) {
+        const length = buffer.readUInt32LE(0);
+        if (!length || length > 16 * 1024 * 1024) return finish();
+        if (buffer.length < length + 4) return;
+        const frame = buffer.subarray(4, 4 + length);
+        buffer = buffer.subarray(4 + length);
+        for (const viewer of scene.viewers) {
+          if (viewer.destroyed || viewer.writableNeedDrain) continue;
+          if (!viewer.headersSent) viewer.writeHead(200, {
+            "Content-Type": "multipart/x-mixed-replace; boundary=skinframe",
+            "Cache-Control": "no-store"
+          });
+          viewer.write("--skinframe\r\nContent-Type: image/jpeg\r\nContent-Length: " + length + "\r\n\r\n");
+          viewer.write(frame);
+          viewer.write("\r\n");
+        }
+      }
+    });
+  }
+  clearTimeout(scene.timer);
+  scene.viewers.add(response);
+  response.once("close", () => {
+    scene.viewers.delete(response);
+    if (scene.viewers.size || liveScenes.get(id) !== scene) return;
+    scene.timer = setTimeout(() => {
+      liveScenes.delete(id);
+      scene.child.stdin.end();
+    }, 500);
+  });
+}
 let inventoryRequest;
 
 async function engineCommand(command, ...args) {
@@ -1544,6 +1605,11 @@ const server = createServer(async (req, res) => {
         !['127.0.0.1:' + PORT, 'localhost:' + PORT].includes(req.headers.host) ||
         (record && !["scene", "web"].includes(project.kind))) {
       res.writeHead(403).end(JSON.stringify({error:"请从本机壁纸库选择作品。"}));
+      return;
+    }
+    if (!record && ["scene", "web"].includes(project.kind)) {
+      selectedScenes.add(id);
+      res.end(JSON.stringify({media: "engine-live:" + id, kind: "image", description: "Wallpaper Engine · 实时合成"}));
       return;
     }
     const key = id + (record ? ":record" : "");
@@ -1884,7 +1950,18 @@ const server = createServer(async (req, res) => {
 
   // API: Stream local video / image media file
   if (url.pathname === "/api/media" && req.method === "GET") {
-    const filePath = await allowedMediaPath(url.searchParams.get("file"));
+    const file = url.searchParams.get("file");
+    const live = /^engine-live:(wallpaper-[A-F0-9]{24})$/.exec(file);
+    if (hasReader && live) {
+      const id = live[1];
+      if (!selectedScenes.has(id) && (await getOrCreateConfig()).wallpaper?.url !== file) {
+        res.writeHead(403).end();
+        return;
+      }
+      if (!res.destroyed) subscribeScene(id, res);
+      return;
+    }
+    const filePath = await allowedMediaPath(file);
     if (!filePath) { res.writeHead(404).end(); return; }
     const info = await checkMediaFile(filePath);
 

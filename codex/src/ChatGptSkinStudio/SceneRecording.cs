@@ -19,20 +19,37 @@ internal static class SceneRecording
         double scale = Math.Min(1, 3840d / Math.Max(width, height));
         return (Math.Max(2, (int)(width * scale) / 2 * 2), Math.Max(2, (int)(height * scale) / 2 * 2));
     }
-    internal static async Task<SkinAsset> CreateAsync(SkinAsset asset, string engine, int width, int height, int seconds, IProgress<double>? progress, CancellationToken token)
+    internal sealed class SceneWindow(NativeSession guardian, OwnedJob? job, Process? engine,
+        string title, uint pid, long birth, nint window) : IAsyncDisposable
+    {
+        internal void Bind(Dictionary<string, object?> request)
+        {
+            request["sourceTitle"] = title;
+            request["sourcePid"] = pid;
+            request["sourceBirth"] = birth.ToString(CultureInfo.InvariantCulture);
+            request["sourceHwnd"] = window.ToInt64().ToString(CultureInfo.InvariantCulture);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            try { await guardian.DisposeAsync(); }
+            finally { job?.Dispose(); engine?.Dispose(); }
+        }
+    }
+
+    internal static async Task<SceneWindow> OpenAsync(SkinAsset asset, string engine, int width, int height, bool live, CancellationToken token)
     {
         if (asset.Origin != "Wallpaper Engine" || asset.Kind is not ("scene" or "web") || !File.Exists(asset.Path)) throw new InvalidOperationException("请选择已下载的场景或网页壁纸。");
-        if (!Path.IsPathFullyQualified(engine) || !File.Exists(engine) || Path.GetFileName(engine) is not ("wallpaper64.exe" or "wallpaper32.exe")) throw new InvalidOperationException("没有找到本机 Wallpaper Engine。静态原图仍可离线使用；生成动态副本需安装引擎并添加它的目录。");
-        if (width < 2 || height < 2 || width > 4096 || height > 4096 || (long)width * height > 8847360 || seconds < 1 || seconds > 60) throw new ArgumentOutOfRangeException(nameof(width));
+        if (!Path.IsPathFullyQualified(engine) || !File.Exists(engine) || Path.GetFileName(engine) is not ("wallpaper64.exe" or "wallpaper32.exe")) throw new InvalidOperationException("没有找到本机 Wallpaper Engine。完整场景需要 Wallpaper Engine，请安装或添加引擎目录。");
+        if (width < 2 || height < 2 || width > 4096 || height > 4096 || (long)width * height > 8847360) throw new ArgumentOutOfRangeException(nameof(width));
         using (var project = JsonDocument.Parse(await File.ReadAllTextAsync(asset.Path, token)))
             if (project.RootElement.TryGetProperty("type", out var projectType)
                 ? projectType.GetString()?.ToLowerInvariant() is not ("scene" or "web")
                 : project.RootElement.GetProperty("file").GetString()?.EndsWith(".json", StringComparison.OrdinalIgnoreCase) != true) throw new InvalidOperationException("不运行应用程序类型的壁纸。");
         string title = "CGSS.Render." + Guid.NewGuid().ToString("N");
-        NativeSession? guardian = null, recording = null;
+        NativeSession? guardian = null;
         Process? launchedEngine = null;
         OwnedJob? engineJob = null;
-        string output = "";
         try
         {
             bool running = false;
@@ -43,9 +60,9 @@ internal static class SceneRecording
             if (!running)
             {
                 token.ThrowIfCancellationRequested();
-                engineJob = new OwnedJob();
+                if (!live) engineJob = new OwnedJob();
                 launchedEngine = Process.Start(new ProcessStartInfo(engine) { WorkingDirectory = Path.GetDirectoryName(engine)!, UseShellExecute = false, CreateNoWindow = true }) ?? throw new InvalidOperationException("Wallpaper Engine没有启动。");
-                _ = launchedEngine.Handle; engineJob.Assign(launchedEngine.Handle);
+                _ = launchedEngine.Handle; engineJob?.Assign(launchedEngine.Handle);
                 await Task.Delay(2000, token);
                 if (launchedEngine.HasExited) throw new InvalidOperationException("Wallpaper Engine未保持运行。可先手动打开一次引擎，再生成动态副本；静态原图不受影响。");
             }
@@ -68,10 +85,30 @@ internal static class SceneRecording
             nint style = GetWindowLongPtr(window, -16); SetWindowLongPtr(window, -16, new nint(style.ToInt64() & ~0x00C40000L));
             if (!SetWindowPos(window, new nint(1), left, top, width, height, 0x0010 | 0x0020 | 0x0040)) throw new System.ComponentModel.Win32Exception();
             await Task.Delay(800, token);
-            var request = NativeSession.RequestFor(null, "window", "", "record");
-            request["sourceTitle"] = title; request["sourcePid"] = pid; request["sourceBirth"] = source.StartTime.ToFileTimeUtc().ToString(CultureInfo.InvariantCulture);
-            request["sourceHwnd"] = window.ToInt64().ToString(CultureInfo.InvariantCulture); request["recordOutput"] = true; request["recordSeconds"] = seconds; request["maxSeconds"] = seconds + 45;
-            recording = await NativeSession.StartAsync(request, token); output = Path.Combine(recording.DirectoryPath, "wallpaper.mp4");
+            return new SceneWindow(guardian, engineJob, launchedEngine, title, pid, source.StartTime.ToFileTimeUtc(), window);
+        }
+        catch
+        {
+            if (guardian != null) await guardian.DisposeAsync();
+            engineJob?.Dispose();
+            launchedEngine?.Dispose();
+            throw;
+        }
+    }
+
+    internal static async Task<SkinAsset> CreateAsync(SkinAsset asset, string engine, int width, int height, int seconds, IProgress<double>? progress, CancellationToken token)
+    {
+        if (seconds < 1 || seconds > 60) throw new ArgumentOutOfRangeException(nameof(seconds));
+        await using var scene = await OpenAsync(asset, engine, width, height, false, token);
+        var request = NativeSession.RequestFor(null, "window", "", "record");
+        scene.Bind(request);
+        request["recordOutput"] = true;
+        request["recordSeconds"] = seconds;
+        request["maxSeconds"] = seconds + 45;
+        string output = "";
+        try
+        {
+            await using var recording = await NativeSession.StartAsync(request, token); output = Path.Combine(recording.DirectoryPath, "wallpaper.mp4");
             var timeout = Stopwatch.StartNew();
             while (true)
             {
@@ -89,16 +126,8 @@ internal static class SceneRecording
         }
         finally
         {
-            try { if (recording is not null) await recording.DisposeAsync(); }
-            finally
-            {
-                try { if (guardian is not null) await guardian.DisposeAsync(); }
-                finally
-                {
-                    engineJob?.Dispose(); launchedEngine?.Dispose();
-                    if (output.Length > 0) { try { File.Delete(output); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { LocalStore.Log("record-cleanup", ex.Message); } }
-                }
-            }
+            try { if (output.Length > 0) File.Delete(output); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { LocalStore.Log("record-cleanup", ex.Message); }
         }
     }
     private static async Task ControlAsync(string engine, CancellationToken token, params string[] args)

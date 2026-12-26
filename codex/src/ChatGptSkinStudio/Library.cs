@@ -15,7 +15,8 @@ namespace ChatGptSkinStudio;
 
 internal sealed record SkinAsset(string Id, string Title, string Kind, string Path, string Preview, string Origin, int Preset = 0, string Desktop = "", string Problem = "", string Detail = "")
 {
-    [JsonIgnore] public string TypeLabel => Kind switch { "builtin" => "内置动态", "image" => "原图", "video" => Origin == "本地生成" ? "离线视频" : "原始视频", "scene" => "场景 · 离线提取", "web" => "网页 · 提取原素材", _ => "不支持" };
+    [JsonIgnore] public bool LiveScene => Origin == "Wallpaper Engine" && Kind is "scene" or "web";
+    [JsonIgnore] public string TypeLabel => Kind switch { "builtin" => "内置动态", "image" => "原图", "video" => Origin == "本地生成" ? "离线视频" : "原始视频", "scene" => "场景 · 实时渲染", "web" => "网页 · 实时渲染", _ => "不支持" };
     [JsonIgnore] public string ThumbnailGlyph => Kind == "video" ? "▶" : "◈";
     [JsonIgnore] public string Subtitle => TypeLabel + " · " + Origin + (Desktop.Length > 0 ? " · 桌面正在使用" : "") + (Detail.Length > 0 ? " · " + Detail : "");
     [JsonIgnore] public bool IsLocalCopy => Id.StartsWith("import-", StringComparison.Ordinal);
@@ -331,11 +332,6 @@ internal static class Library
         else if (kind.Length == 0) { kind = "unsupported"; problem = "此项目没有支持的图片、视频或可提取的原素材。"; }
         string desktop = active.TryGetValue(System.IO.Path.GetFullPath(directory), out var displays) ? string.Join("、", displays) : "";
         var result = new SkinAsset("wallpaper-" + Hash(file), title, kind, kind is "scene" or "web" ? file : original, preview, "Wallpaper Engine", 0, desktop, problem);
-        if (problem.Length == 0 && kind is "scene" or "web")
-        {
-            var reason = OfflineWallpaper.CheckAvailability(result, token);
-            if (reason.Length > 0) result = result with { Problem = reason + " 可用「生成离线视频」渲染此作品。" };
-        }
         return result;
     }
     private static string ResolveProjectFile(string root, string relative)

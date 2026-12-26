@@ -24,6 +24,7 @@ internal sealed class PreviewHost : HwndHost
 internal sealed class RenderLease : IAsyncDisposable
 {
     private NativeSession? native;
+    private SceneRecording.SceneWindow? scene;
     public OfflineMedia? Material { get; private set; }
     public NativeSession Session => native ?? throw new ObjectDisposedException(nameof(RenderLease));
     private RenderLease() { }
@@ -34,8 +35,20 @@ internal sealed class RenderLease : IAsyncDisposable
         try
         {
             progress?.Invoke("正在读取壁纸原素材");
-            lease.Material = await OfflineWallpaper.ResolveAsync(asset, token);
+            if (asset.LiveScene)
+            {
+                progress?.Invoke("正在通过 Wallpaper Engine 合成完整场景");
+                var library = await Task.Run(() => Library.Scan(LocalStore.Load(), token), token);
+                var project = System.Linq.Enumerable.FirstOrDefault(library.Items, item => item.Id == asset.Id && item.LiveScene);
+                if (project == null) throw new InvalidOperationException("请重新扫描壁纸库。");
+                var size = SceneRecording.DesktopSize();
+                lease.scene = await SceneRecording.OpenAsync(project, library.Engine, size.Width, size.Height, true, token);
+                lease.Material = new OfflineMedia("window", project.Path, "Wallpaper Engine · 实时合成");
+            }
+            else lease.Material = await OfflineWallpaper.ResolveAsync(asset, token);
             var request = NativeSession.RequestFor(client, lease.Material.Kind, lease.Material.Path, mode, preview);
+            lease.scene?.Bind(request);
+            if (mode == "probe") request["exportFrame"] = true;
             request["fit"] = settings.Fit; request["dim"] = settings.Dim; request["surface"] = settings.Surface; request["preset"] = asset.Preset;
             request["glassOpacity"] = settings.GlassOpacity; request["glassBlur"] = settings.GlassBlur;
             settings.ChatGlass.Populate(request);
@@ -60,7 +73,9 @@ internal sealed class RenderLease : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         var ownNative = Interlocked.Exchange(ref native, null);
-        if (ownNative is not null) await ownNative.DisposeAsync();
+        var ownScene = Interlocked.Exchange(ref scene, null);
+        try { if (ownNative is not null) await ownNative.DisposeAsync(); }
+        finally { if (ownScene is not null) await ownScene.DisposeAsync(); }
     }
 }
 
